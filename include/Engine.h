@@ -8,10 +8,8 @@
 #include "GameObject.h"
 #include "Particle.h"
 
-// Souls Player States
 enum class PlayerState {
     IDLE,
-    ATTACKING,
     DODGING
 };
 
@@ -29,20 +27,30 @@ private:
     std::string windowTitle;
     float playerSpeed;
 
-    // Player Core Variables
+    // Player Physics & Side-Scrolling Variables
     float playerX;
     float playerY;
+    float velocityY; // Tracks vertical falling/jumping speed
     const int PLAYER_SIZE = 64; 
-    bool moveUp, moveDown, moveLeft, moveRight;
+    
+    // Physics Constants
+    const float GRAVITY = 1800.0f;     // Pixels per second squared
+    const float JUMP_FORCE = -750.0f;  // Negative because Y goes down on screen
+    bool isGrounded;                   // True if standing on a solid platform
 
-    // Souls Combat Subsystems
+    // Movement Triggers
+    bool moveLeft, moveRight;
+
+    // Hollow Knight Combat & Stamina
     PlayerState currentState;
     float stamina;
     const float MAX_STAMINA = 100.0f;
-    const float STAMINA_REGEN_RATE = 40.0f; // per second
-    
-    float stateTimer; // Tracks how long an attack or dodge lasts
-    float rollDirX, rollDirY; // Locks in dodge direction vector
+    const float STAMINA_REGEN_RATE = 40.0f;
+    float stateTimer;
+    float rollDirX;
+
+    // Environmental Ground Layout Context
+    SDL_Rect groundPlatform;
 
     // Engine Containers
     std::vector<GameObject*> gameObjects;

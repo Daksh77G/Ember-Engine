@@ -8,12 +8,13 @@
 #include <algorithm>
 
 Engine::Engine() : isRunning(false), window(nullptr), renderer(nullptr),
-                   windowWidth(1280), windowHeight(720), windowTitle("Ember Engine - Souls Blueprint"),
-                   playerSpeed(350.0f), playerX(608.0f), playerY(328.0f),
-                   moveUp(false), moveDown(false), moveLeft(false), moveRight(false),
-                   currentState(PlayerState::IDLE), stamina(100.0f), stateTimer(0.0f),
-                   rollDirX(0.0f), rollDirY(0.0f) {
+                   windowWidth(1280), windowHeight(720), windowTitle("Ember Engine - Platformer Blueprint"),
+                   playerSpeed(400.0f), playerX(100.0f), playerY(100.0f), velocityY(0.0f),
+                   isGrounded(false), moveLeft(false), moveRight(false),
+                   currentState(PlayerState::IDLE), stamina(100.0f), stateTimer(0.0f), rollDirX(0.0f) {
     LoadConfiguration();
+    // Define a solid ground platform spanning across the bottom of the 1280x720 screen
+    groundPlatform = { 0, 620, 1280, 100 };
 }
 
 void Engine::LoadConfiguration() {
@@ -42,8 +43,9 @@ void Engine::Initialize() {
     renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
     SDL_RenderSetLogicalSize(renderer, 1280, 720);
 
-    gameObjects.push_back(new Enemy(100.0f, 150.0f, 60, 60, {220, 50, 50, 255}, 400.0f));
-    gameObjects.push_back(new Enemy(900.0f, 450.0f, 60, 60, {220, 50, 50, 255}, -250.0f));
+    // Spawning patrolling enemies directly on top of the ground platform level
+    gameObjects.push_back(new Enemy(400.0f, 560.0f, 60, 60, {220, 50, 50, 255}, 250.0f));
+    gameObjects.push_back(new Enemy(900.0f, 560.0f, 60, 60, {220, 50, 50, 255}, -200.0f));
 
     isRunning = true;
 }
@@ -56,30 +58,36 @@ void Engine::ProcessInput() {
         if (event.type == SDL_KEYDOWN) {
             switch (event.key.keysym.sym) {
                 case SDLK_ESCAPE: isRunning = false; break;
-                case SDLK_w: case SDLK_UP:    moveUp = true; break;
-                case SDLK_s: case SDLK_DOWN:  moveDown = true; break;
                 case SDLK_a: case SDLK_LEFT:  moveLeft = true; break;
                 case SDLK_d: case SDLK_RIGHT: moveRight = true; break;
                 
-                // SOULS DODGE MECHANIC (Requires 30 Stamina)
+                // JUMP MECHANIC: Upward vertical impulse vector (Only allowed if touching ground!)
+                case SDLK_w: case SDLK_UP:
+                    if (isGrounded && currentState == PlayerState::IDLE) {
+                        velocityY = JUMP_FORCE;
+                        isGrounded = false;
+                        // Spawn a tiny smoke puff burst right at the feet upon launch
+                        for(int i=0; i<8; ++i) {
+                            particles.push_back(Particle(playerX + 32, playerY + 60, rand()%60-30, rand()%20-10, 0.2f, {200,200,200,180}));
+                        }
+                    }
+                    break;
+                
+                // HOLLOW KNIGHT DASH: Sharp committed lateral burst costing stamina
                 case SDLK_SPACE:
-                    if (currentState == PlayerState::IDLE && stamina >= 30.0f) {
-                        stamina -= 30.0f;
+                    if (currentState == PlayerState::IDLE && stamina >= 35.0f) {
+                        stamina -= 35.0f;
                         currentState = PlayerState::DODGING;
-                        stateTimer = 0.25f; // Dodge roll lasts 1/4 of a second
-                        
-                        // Set dodge direction based on current inputs, default to moving left if stationary
+                        stateTimer = 0.2f; // Dash burst duration window
+                        velocityY = 0.0f;  // Freeze gravity downward vectors entirely during dash duration
                         rollDirX = (moveRight ? 1.0f : 0.0f) - (moveLeft ? 1.0f : 0.0f);
-                        rollDirY = (moveDown ? 1.0f : 0.0f) - (moveUp ? 1.0f : 0.0f);
-                        if (rollDirX == 0.0f && rollDirY == 0.0f) rollDirX = -1.0f; 
+                        if (rollDirX == 0.0f) rollDirX = (playerX > 640) ? -1.0f : 1.0f; 
                     }
                     break;
             }
         }
         if (event.type == SDL_KEYUP) {
             switch (event.key.keysym.sym) {
-                case SDLK_w: case SDLK_UP:    moveUp = false; break;
-                case SDLK_s: case SDLK_DOWN:  moveDown = false; break;
                 case SDLK_a: case SDLK_LEFT:  moveLeft = false; break;
                 case SDLK_d: case SDLK_RIGHT: moveRight = false; break;
             }
@@ -88,28 +96,26 @@ void Engine::ProcessInput() {
 }
 
 void Engine::Update(double deltaTime) {
-    // 1. Handle State Updates and Movement
+    // 1. Process Core Movement and Platformer Physics
     if (currentState == PlayerState::IDLE) {
-        if (moveUp)    playerY -= playerSpeed * deltaTime;
-        if (moveDown)  playerY += playerSpeed * deltaTime;
         if (moveLeft)  playerX -= playerSpeed * deltaTime;
         if (moveRight) playerX += playerSpeed * deltaTime;
 
-        // Regenerate Stamina when not acting
+        // Apply constant acceleration from Gravity over time
+        velocityY += GRAVITY * deltaTime;
+        playerY += velocityY * deltaTime;
+
         stamina = std::min(MAX_STAMINA, stamina + STAMINA_REGEN_RATE * (float)deltaTime);
         
-        // Spawn normal running smoke trails
-        if (moveUp || moveDown || moveLeft || moveRight) {
-            particles.push_back(Particle(playerX + 32, playerY + 32, rand() % 40 - 20, rand() % 40 - 20, 0.2f, {180, 180, 180, 150}));
+        if ((moveLeft || moveRight) && isGrounded) {
+            particles.push_back(Particle(playerX + 32, playerY + 60, rand() % 40 - 20, rand() % -20, 0.15f, {150, 150, 150, 130}));
         }
     } 
     else if (currentState == PlayerState::DODGING) {
-        // High-speed committed roll movement (Double normal speed!)
-        playerX += rollDirX * (playerSpeed * 2.0f) * deltaTime;
-        playerY += rollDirY * (playerSpeed * 2.0f) * deltaTime;
+        // High-speed air dash mechanic execution (Triple horizontal speed!)
+        playerX += rollDirX * (playerSpeed * 3.0f) * deltaTime;
         
-        // Spawn distinct glowing Blue Invincibility-Frame particles
-        particles.push_back(Particle(playerX + 32, playerY + 32, rand() % 60 - 30, rand() % 60 - 30, 0.4f, {0, 150, 255, 255}));
+        particles.push_back(Particle(playerX + 32, playerY + 32, rand() % 40 - 20, rand() % 40 - 20, 0.3f, {0, 190, 255, 255}));
 
         stateTimer -= deltaTime;
         if (stateTimer <= 0.0f) {
@@ -117,23 +123,32 @@ void Engine::Update(double deltaTime) {
         }
     }
 
-    // Window boundaries
-    if (playerX < 0) playerX = 0;
-    if (playerY < 0) playerY = 0;
-    if (playerX > 1280 - PLAYER_SIZE) playerX = 1280 - PLAYER_SIZE;
-    if (playerY > 720 - PLAYER_SIZE) playerY = 720 - PLAYER_SIZE;
+    // 2. SOLID GROUND LAYER COLLISION INTERLOCK
+    // Check intersection between player bounding box and static ground platform level
+    if (GameObject::CheckCollision(playerX, playerY, PLAYER_SIZE, PLAYER_SIZE,
+                                    groundPlatform.x, groundPlatform.y, groundPlatform.w, groundPlatform.h)) {
+        playerY = groundPlatform.y - PLAYER_SIZE; // Snap cleanly on top of the ground
+        velocityY = 0.0f;                         // Cancel out downward falling velocity speed vectors
+        isGrounded = true;                        // Toggle grounded check flag to unlock jumping mechanics
+    } else {
+        isGrounded = false; // Player is mid-air falling through space
+    }
 
-    // 2. Process Enemies & Check Iframes
+    // Screen walls layout boundaries
+    if (playerX < 0) playerX = 0;
+    if (playerX > 1280 - PLAYER_SIZE) playerX = 1280 - PLAYER_SIZE;
+
+    // Process Environmental Enemies
     for (auto obj : gameObjects) {
         obj->Update(deltaTime);
 
-        // CRITICAL SOULS RULE: If player is currently DODGING, they are completely invincible!
         if (currentState != PlayerState::DODGING) {
             if (GameObject::CheckCollision(playerX, playerY, PLAYER_SIZE, PLAYER_SIZE,
                                             obj->GetX(), obj->GetY(), obj->GetWidth(), obj->GetHeight())) {
-                std::cout << "YOU DIED. Snapping back to bonfire location." << std::endl;
-                playerX = 608.0f;
-                playerY = 328.0f;
+                std::cout << "Maneuver Failed! Respawning back at the bench." << std::endl;
+                playerX = 100.0f;
+                playerY = 100.0f;
+                velocityY = 0.0f;
                 stamina = MAX_STAMINA;
             }
         }
@@ -148,27 +163,31 @@ void Engine::Update(double deltaTime) {
 }
 
 void Engine::Render() {
-    SDL_SetRenderDrawColor(renderer, 24, 24, 28, 255); // Darker atmospheric Souls background
+    SDL_SetRenderDrawColor(renderer, 20, 20, 24, 255); // Deep ambient backdrop canvas
     SDL_RenderClear(renderer);
+
+    // DRAW THE PHYSICAL ENVIRONMENT GROUND
+    SDL_SetRenderDrawColor(renderer, 45, 55, 66, 255); // Solid slate grey floor platform
+    SDL_RenderFillRect(renderer, &groundPlatform);
 
     for (auto obj : gameObjects) obj->Render(renderer);
     for (auto& p : particles) p.Render(renderer);
 
-    // Render Player based on Action State
+    // Render Side-scroller player entity
     SDL_Rect playerRect = { static_cast<int>(playerX), static_cast<int>(playerY), PLAYER_SIZE, PLAYER_SIZE };
     if (currentState == PlayerState::DODGING) {
-        SDL_SetRenderDrawColor(renderer, 0, 120, 255, 255); // Glowing blue phase during i-frames
+        SDL_SetRenderDrawColor(renderer, 0, 190, 255, 255); // Bright blue shadow-dash hue
     } else {
-        SDL_SetRenderDrawColor(renderer, 200, 200, 200, 255); // Ash gray knight color
+        SDL_SetRenderDrawColor(renderer, 230, 230, 235, 255); // Pure pale Knight mask
     }
     SDL_RenderFillRect(renderer, &playerRect);
 
-    // DRAW STAMINA BAR (Top-Left HUD layout context)
-    SDL_Rect staminaBg = { 20, 20, 200, 15 };
-    SDL_Rect staminaFg = { 20, 20, static_cast<int>(200 * (stamina / MAX_STAMINA)), 15 };
-    SDL_SetRenderDrawColor(renderer, 60, 30, 30, 255); // Dark Red background
+    // DRAW HUD SOUL/STAMINA BAR UI
+    SDL_Rect staminaBg = { 20, 20, 200, 12 };
+    SDL_Rect staminaFg = { 20, 20, static_cast<int>(200 * (stamina / MAX_STAMINA)), 12 };
+    SDL_SetRenderDrawColor(renderer, 40, 40, 45, 255);
     SDL_RenderFillRect(renderer, &staminaBg);
-    SDL_SetRenderDrawColor(renderer, 46, 204, 113, 255); // Vibrant green stamina
+    SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255); // Clean white vessel meter fill
     SDL_RenderFillRect(renderer, &staminaFg);
 
     SDL_RenderPresent(renderer);
