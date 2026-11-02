@@ -3,13 +3,9 @@
 
 #include <SDL2/SDL.h>
 #include <chrono>
-
-// Set this to 1 once your Homebrew brew install command finishes completely!
-#define USE_SDL_IMAGE 0
-
-#if USE_SDL_IMAGE
-#include <SDL2/SDL_image.h>
-#endif
+#include <string>
+#include <vector>
+#include "GameObject.h"
 
 class Engine {
 private:
@@ -20,27 +16,29 @@ private:
     const int TARGET_FPS = 60;
     const std::chrono::milliseconds FRAME_DELAY{1000 / TARGET_FPS};
 
-    const int WINDOW_WIDTH = 800;
-    const int WINDOW_HEIGHT = 600;
+    int windowWidth;
+    int windowHeight;
+    std::string windowTitle;
+    float playerSpeed;
 
-    // Player Variables
+    // Controllable Player positions
     float playerX;
     float playerY;
-    float playerSpeed;
     const int PLAYER_SIZE = 64; 
-    
     bool moveUp, moveDown, moveLeft, moveRight;
 
-    // Graphics Variable
-    SDL_Texture* playerTexture;
+    // Engine Object Registry Container
+    std::vector<GameObject*> gameObjects;
 
-public:
-    Engine();
+    void LoadConfiguration();
     void Initialize();
     void ProcessInput();
     void Update(double deltaTime);
     void Render();
     void Clean();
+
+public:
+    Engine();
     void Run();
     void Stop();
 };

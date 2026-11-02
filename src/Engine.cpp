@@ -1,4 +1,5 @@
 #include "Engine.h"
+#include "Enemy.h"
 #include <iostream>
 #include <fstream>
 #include <sstream>
@@ -6,18 +7,14 @@
 
 Engine::Engine() : isRunning(false), window(nullptr), renderer(nullptr),
                    windowWidth(1280), windowHeight(720), windowTitle("Ember Engine Default"),
-                   playerSpeed(500.0f), playerX(608.0f), playerY(328.0f), // Centered on the 1280x720 grid
+                   playerSpeed(500.0f), playerX(608.0f), playerY(328.0f),
                    moveUp(false), moveDown(false), moveLeft(false), moveRight(false) {
     LoadConfiguration();
 }
 
 void Engine::LoadConfiguration() {
     std::ifstream configFile("config.txt");
-    if (!configFile.is_open()) {
-        std::cout << "Warning: config.txt not found. Using default internal engine fallback configuration." << std::endl;
-        return;
-    }
-
+    if (!configFile.is_open()) return;
     std::string line;
     while (std::getline(configFile, line)) {
         std::istringstream sin(line);
@@ -33,27 +30,19 @@ void Engine::LoadConfiguration() {
         }
     }
     configFile.close();
-    std::cout << "Successfully parsed external configuration!" << std::endl;
 }
 
 void Engine::Initialize() {
-    std::cout << "Ember Engine initializing..." << std::endl;
-    
-    if (SDL_Init(SDL_INIT_VIDEO) < 0) {
-        std::cerr << "SDL could not initialize! SDL_Error: " << SDL_GetError() << std::endl;
-        return;
-    }
+    if (SDL_Init(SDL_INIT_VIDEO) < 0) return;
 
-    window = SDL_CreateWindow(windowTitle.c_str(), 
-                              SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, 
+    window = SDL_CreateWindow(windowTitle.c_str(), SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, 
                               windowWidth, windowHeight, SDL_WINDOW_SHOWN | SDL_WINDOW_ALLOW_HIGHDPI);
-    if (!window) return;
-
     renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
-    if (!renderer) return;
-
-    // FIX: Set virtual engine size to match widescreen dimensions (1280x720)
     SDL_RenderSetLogicalSize(renderer, 1280, 720);
+
+    // Spawning automated engine objects dynamically into our registry
+    gameObjects.push_back(new Enemy(100.0f, 150.0f, 50, 50, {255, 65, 54, 255}, 350.0f));  // Crimson Enemy
+    gameObjects.push_back(new Enemy(800.0f, 500.0f, 40, 40, {255, 133, 27, 255}, -200.0f)); // Orange Enemy
 
     isRunning = true;
 }
@@ -61,9 +50,7 @@ void Engine::Initialize() {
 void Engine::ProcessInput() {
     SDL_Event event;
     while (SDL_PollEvent(&event)) {
-        if (event.type == SDL_QUIT) {
-            isRunning = false;
-        }
+        if (event.type == SDL_QUIT) isRunning = false;
         if (event.type == SDL_KEYDOWN) {
             switch (event.key.keysym.sym) {
                 case SDLK_ESCAPE: isRunning = false; break;
@@ -90,20 +77,28 @@ void Engine::Update(double deltaTime) {
     if (moveLeft)  playerX -= playerSpeed * deltaTime;
     if (moveRight) playerX += playerSpeed * deltaTime;
 
-    // FIX: Collide accurately against widescreen bounds (1280x720)
     if (playerX < 0) playerX = 0;
     if (playerY < 0) playerY = 0;
     if (playerX > 1280 - PLAYER_SIZE) playerX = 1280 - PLAYER_SIZE;
     if (playerY > 720 - PLAYER_SIZE) playerY = 720 - PLAYER_SIZE;
+
+    // Process tracking ticks across ALL active container elements cleanly
+    for (auto obj : gameObjects) {
+        obj->Update(deltaTime);
+    }
 }
 
 void Engine::Render() {
     SDL_SetRenderDrawColor(renderer, 33, 43, 53, 255);
     SDL_RenderClear(renderer);
 
-    // Draw using widescreen virtual units
-    SDL_Rect playerRect = { static_cast<int>(playerX), static_cast<int>(playerY), PLAYER_SIZE, PLAYER_SIZE };
+    // Draw all sub-elements in the object registry
+    for (auto obj : gameObjects) {
+        obj->Render(renderer);
+    }
 
+    // Draw player
+    SDL_Rect playerRect = { static_cast<int>(playerX), static_cast<int>(playerY), PLAYER_SIZE, PLAYER_SIZE };
     SDL_SetRenderDrawColor(renderer, 57, 255, 20, 255); 
     SDL_RenderFillRect(renderer, &playerRect);
 
@@ -112,6 +107,13 @@ void Engine::Render() {
 
 void Engine::Clean() {
     std::cout << "Ember Engine cleaning up..." << std::endl;
+    
+    // Avoid memory leaks: clear out dynamically allocated objects
+    for (auto obj : gameObjects) {
+        delete obj;
+    }
+    gameObjects.clear();
+
     if (renderer) SDL_DestroyRenderer(renderer);
     if (window) SDL_DestroyWindow(window);
     SDL_Quit();
@@ -125,8 +127,7 @@ void Engine::Run() {
         auto currentTime = std::chrono::high_resolution_clock::now();
         std::chrono::duration<double> elapsed = currentTime - lastTime;
         lastTime = currentTime;
-        double deltaTime = elapsed.count();
-        Update(deltaTime);
+        Update(elapsed.count());
         Render();
         auto frameEndTime = std::chrono::high_resolution_clock::now();
         auto frameDuration = std::chrono::duration_cast<std::chrono::milliseconds>(frameEndTime - currentTime);
@@ -137,6 +138,4 @@ void Engine::Run() {
     Clean();
 }
 
-void Engine::Stop() {
-    isRunning = false;
-}
+void Engine::Stop() { isRunning = false; }
