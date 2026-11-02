@@ -1,11 +1,40 @@
 #include "Engine.h"
 #include <iostream>
+#include <fstream>
+#include <sstream>
 #include <thread>
 
 Engine::Engine() : isRunning(false), window(nullptr), renderer(nullptr),
-                   playerX(100.0f), playerY(100.0f), playerSpeed(400.0f),
-                   moveUp(false), moveDown(false), moveLeft(false), moveRight(false),
-                   playerTexture(nullptr) {}
+                   windowWidth(1280), windowHeight(720), windowTitle("Ember Engine Default"),
+                   playerSpeed(500.0f), playerX(608.0f), playerY(328.0f), // Centered on the 1280x720 grid
+                   moveUp(false), moveDown(false), moveLeft(false), moveRight(false) {
+    LoadConfiguration();
+}
+
+void Engine::LoadConfiguration() {
+    std::ifstream configFile("config.txt");
+    if (!configFile.is_open()) {
+        std::cout << "Warning: config.txt not found. Using default internal engine fallback configuration." << std::endl;
+        return;
+    }
+
+    std::string line;
+    while (std::getline(configFile, line)) {
+        std::istringstream sin(line);
+        std::string key;
+        if (std::getline(sin, key, '=')) {
+            std::string value;
+            if (std::getline(sin, value)) {
+                if (key == "window_width")  windowWidth = std::stoi(value);
+                else if (key == "window_height") windowHeight = std::stoi(value);
+                else if (key == "player_speed")  playerSpeed = std::stof(value);
+                else if (key == "window_title")  windowTitle = value;
+            }
+        }
+    }
+    configFile.close();
+    std::cout << "Successfully parsed external configuration!" << std::endl;
+}
 
 void Engine::Initialize() {
     std::cout << "Ember Engine initializing..." << std::endl;
@@ -15,25 +44,16 @@ void Engine::Initialize() {
         return;
     }
 
-#if USE_SDL_IMAGE
-    int imgFlags = IMG_INIT_PNG;
-    if (!(IMG_Init(imgFlags) & imgFlags)) {
-        std::cerr << "SDL_image could not initialize! IMG_Error: " << IMG_GetError() << std::endl;
-        return;
-    }
-#endif
-
-    window = SDL_CreateWindow("Ember Engine - 2D Game Loop", 
+    window = SDL_CreateWindow(windowTitle.c_str(), 
                               SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, 
-                              WINDOW_WIDTH, WINDOW_HEIGHT, SDL_WINDOW_SHOWN | SDL_WINDOW_ALLOW_HIGHDPI);
+                              windowWidth, windowHeight, SDL_WINDOW_SHOWN | SDL_WINDOW_ALLOW_HIGHDPI);
     if (!window) return;
 
     renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
     if (!renderer) return;
 
-#if USE_SDL_IMAGE
-    playerTexture = IMG_LoadTexture(renderer, "assets/textures/player.png");
-#endif
+    // FIX: Set virtual engine size to match widescreen dimensions (1280x720)
+    SDL_RenderSetLogicalSize(renderer, 1280, 720);
 
     isRunning = true;
 }
@@ -65,57 +85,33 @@ void Engine::ProcessInput() {
 }
 
 void Engine::Update(double deltaTime) {
-    int actualWidth = 0;
-    int actualHeight = 0;
-    SDL_GetRendererOutputSize(renderer, &actualWidth, &actualHeight);
+    if (moveUp)    playerY -= playerSpeed * deltaTime;
+    if (moveDown)  playerY += playerSpeed * deltaTime;
+    if (moveLeft)  playerX -= playerSpeed * deltaTime;
+    if (moveRight) playerX += playerSpeed * deltaTime;
 
-    int scale = actualWidth / WINDOW_WIDTH;
-    int scaledPlayerSize = PLAYER_SIZE * scale;
-
-    if (moveUp)    playerY -= playerSpeed * scale * deltaTime;
-    if (moveDown)  playerY += playerSpeed * scale * deltaTime;
-    if (moveLeft)  playerX -= playerSpeed * scale * deltaTime;
-    if (moveRight) playerX += playerSpeed * scale * deltaTime;
-
+    // FIX: Collide accurately against widescreen bounds (1280x720)
     if (playerX < 0) playerX = 0;
     if (playerY < 0) playerY = 0;
-    if (playerX > actualWidth - scaledPlayerSize) playerX = actualWidth - scaledPlayerSize;
-    if (playerY > actualHeight - scaledPlayerSize) playerY = actualHeight - scaledPlayerSize;
+    if (playerX > 1280 - PLAYER_SIZE) playerX = 1280 - PLAYER_SIZE;
+    if (playerY > 720 - PLAYER_SIZE) playerY = 720 - PLAYER_SIZE;
 }
 
 void Engine::Render() {
     SDL_SetRenderDrawColor(renderer, 33, 43, 53, 255);
     SDL_RenderClear(renderer);
 
-    int actualWidth = 0;
-    int actualHeight = 0;
-    SDL_GetRendererOutputSize(renderer, &actualWidth, &actualHeight);
-    int scale = actualWidth / WINDOW_WIDTH;
-    int scaledPlayerSize = PLAYER_SIZE * scale;
+    // Draw using widescreen virtual units
+    SDL_Rect playerRect = { static_cast<int>(playerX), static_cast<int>(playerY), PLAYER_SIZE, PLAYER_SIZE };
 
-    SDL_Rect playerRect = { static_cast<int>(playerX), static_cast<int>(playerY), scaledPlayerSize, scaledPlayerSize };
-
-#if USE_SDL_IMAGE
-    if (playerTexture) {
-        SDL_RenderCopy(renderer, playerTexture, nullptr, &playerRect);
-    } else {
-        SDL_SetRenderDrawColor(renderer, 57, 255, 20, 255); 
-        SDL_RenderFillRect(renderer, &playerRect);
-    }
-#else
     SDL_SetRenderDrawColor(renderer, 57, 255, 20, 255); 
     SDL_RenderFillRect(renderer, &playerRect);
-#endif
 
     SDL_RenderPresent(renderer);
 }
 
 void Engine::Clean() {
     std::cout << "Ember Engine cleaning up..." << std::endl;
-#if USE_SDL_IMAGE
-    if (playerTexture) SDL_DestroyTexture(playerTexture);
-    IMG_Quit();
-#endif
     if (renderer) SDL_DestroyRenderer(renderer);
     if (window) SDL_DestroyWindow(window);
     SDL_Quit();
