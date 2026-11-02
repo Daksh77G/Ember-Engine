@@ -6,7 +6,11 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 find_package(SDL2 REQUIRED)
 
-# Includes our new Update file
+include_directories(
+    include 
+    ${SDL2_INCLUDE_DIRS}
+)
+
 add_executable(EmberEngine 
     src/main.cpp 
     src/Engine.cpp
@@ -14,5 +18,6 @@ add_executable(EmberEngine
     src/EngineRender.cpp
 )
 
-target_include_directories(EmberEngine PRIVATE include ${SDL2_INCLUDE_DIRS})
-target_link_libraries(EmberEngine PRIVATE ${SDL2_LIBRARIES})
+target_link_libraries(EmberEngine PRIVATE 
+    ${SDL2_LIBRARIES}
+)

@@ -1,0 +1,4 @@
+window_width=1280
+window_height=720
+player_speed=400.0
+window_title=Ember Engine - Stable Resolution Mode

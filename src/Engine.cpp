@@ -8,12 +8,12 @@
 #include <algorithm>
 
 Engine::Engine() : isRunning(false), window(nullptr), renderer(nullptr),
-                   windowWidth(1280), windowHeight(720), windowTitle("Ember Engine - Metroidvania Map Router"),
+                   windowWidth(1280), windowHeight(720), windowTitle("Ember Engine - Nail Combat Odyssey"),
                    playerSpeed(400.0f), playerX(200.0f), playerY(400.0f), velocityY(0.0f),
                    isGrounded(false), moveLeft(false), moveRight(false), facingDirection(1),
                    currentState(PlayerState::IDLE), stamina(100.0f), stateTimer(0.0f), rollDirX(0.0f),
                    isAttackActive(false), animFrame(0), animTimer(0.0f), cameraX(0.0f),
-                   currentRoom(-1) {
+                   currentRoom(-1), swordSlashTexture(nullptr) {
     LoadConfiguration();
     attackHitbox = { 0, 0, 0, 0 };
 }
@@ -66,10 +66,24 @@ void Engine::LoadConfiguration() {
 
 void Engine::Initialize() {
     if (SDL_Init(SDL_INIT_VIDEO) < 0) return;
+    
+    // Boot up PNG decoder
+    int imgFlags = IMG_INIT_PNG;
+    if (!(IMG_Init(imgFlags) & imgFlags)) {
+        std::cerr << "IMG_Init Error: " << IMG_GetError() << std::endl;
+    }
+
     window = SDL_CreateWindow(windowTitle.c_str(), SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, 
                               windowWidth, windowHeight, SDL_WINDOW_SHOWN | SDL_WINDOW_ALLOW_HIGHDPI);
     renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
     SDL_RenderSetLogicalSize(renderer, 1280, 720);
+
+    // Load our beautiful hardware-accelerated crescent sword slash graphic file
+    swordSlashTexture = IMG_LoadTexture(renderer, "assets/textures/slash.png");
+    if (!swordSlashTexture) {
+        std::cout << "Texture fallback active: will render procedural effects until assets/textures/slash.png is loaded!" << std::endl;
+    }
+
     LoadRoom(0);
     isRunning = true;
 }

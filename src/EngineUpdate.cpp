@@ -76,7 +76,14 @@ void Engine::Update(double deltaTime) {
     }
 
     for (size_t i = 0; i < gameObjects.size(); ) {
-        gameObjects[i]->Update(deltaTime);
+        // FIXED LOGIC LINE: Cast the pointer to an Enemy type to call our gravity-driven update cycle!
+        Enemy* enemy = dynamic_cast<Enemy*>(gameObjects[i]);
+        if (enemy) {
+            enemy->UpdateWithPhysics(deltaTime, platforms);
+        } else {
+            gameObjects[i]->Update(deltaTime);
+        }
+
         if (isAttackActive && GameObject::CheckCollision((float)(attackHitbox.x), (float)(attackHitbox.y), attackHitbox.w, attackHitbox.h,
                                         gameObjects[i]->GetX(), gameObjects[i]->GetY(), gameObjects[i]->GetWidth(), gameObjects[i]->GetHeight())) {
             std::cout << "Monster Banished!" << std::endl;
@@ -136,3 +143,16 @@ void Engine::Run() {
 }
 
 void Engine::Stop() { isRunning = false; }
+
+void Engine::Clean() {
+    std::cout << "Ember Engine cleaning up..." << std::endl;
+    // Safely free your custom loaded graphic pointers
+    if (swordSlashTexture) SDL_DestroyTexture(swordSlashTexture);
+    for (auto obj : gameObjects) delete obj;
+    gameObjects.clear();
+    particles.clear();
+    if (renderer) SDL_DestroyRenderer(renderer);
+    if (window) SDL_DestroyWindow(window);
+    IMG_Quit(); // Shutdown texture systems
+    SDL_Quit();
+}

@@ -8,9 +8,20 @@
 #include "GameObject.h"
 #include "Particle.h"
 
+// Turn this off so the compiler skips the missing package!
+#define USE_SDL_IMAGE 0
+
 enum class PlayerState {
     IDLE,
-    DODGING
+    DODGING,
+    ATTACKING
+};
+
+struct Door {
+    SDL_Rect hitbox;
+    int targetRoom;      
+    float spawnPlayerX;  
+    float spawnPlayerY;
 };
 
 class Engine {
@@ -27,21 +38,22 @@ private:
     std::string windowTitle;
     float playerSpeed;
 
-    // Player Physics & Side-Scrolling Variables
+    // Player Variables
     float playerX;
     float playerY;
-    float velocityY; // Tracks vertical falling/jumping speed
+    float velocityY; 
     const int PLAYER_SIZE = 64; 
     
     // Physics Constants
-    const float GRAVITY = 1800.0f;     // Pixels per second squared
-    const float JUMP_FORCE = -750.0f;  // Negative because Y goes down on screen
-    bool isGrounded;                   // True if standing on a solid platform
+    const float GRAVITY = 1800.0f;     
+    const float JUMP_FORCE = -750.0f;  
+    bool isGrounded;                   
 
-    // Movement Triggers
+    // Movement & Combat Triggers
     bool moveLeft, moveRight;
+    int facingDirection; 
 
-    // Hollow Knight Combat & Stamina
+    // State Mechanics
     PlayerState currentState;
     float stamina;
     const float MAX_STAMINA = 100.0f;
@@ -49,8 +61,17 @@ private:
     float stateTimer;
     float rollDirX;
 
-    // Environmental Ground Layout Context
-    SDL_Rect groundPlatform;
+    SDL_Rect attackHitbox;
+    bool isAttackActive;
+    int animFrame;
+    float animTimer;
+
+    // Camera and Level Geometry Bounds
+    float cameraX;
+    int currentRoom; 
+    
+    std::vector<SDL_Rect> platforms;
+    std::vector<Door> doors; 
 
     // Engine Containers
     std::vector<GameObject*> gameObjects;
@@ -62,6 +83,8 @@ private:
     void Update(double deltaTime);
     void Render();
     void Clean();
+    
+    void LoadRoom(int roomID);
 
 public:
     Engine();

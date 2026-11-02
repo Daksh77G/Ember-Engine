@@ -15,7 +15,7 @@ public:
 
     virtual ~GameObject() = default;
 
-    virtual void Update(double deltaTime) = 0; // Pure virtual: kids must implement movement
+    virtual void Update(double deltaTime) = 0;
     
     virtual void Render(SDL_Renderer* renderer) {
         SDL_Rect rect = { static_cast<int>(x), static_cast<int>(y), width, height };
@@ -23,7 +23,11 @@ public:
         SDL_RenderFillRect(renderer, &rect);
     }
 
-    // Getters for future collision detection handling
+    // Static helper function to check if two bounding boxes overlap (AABB Collision)
+    static bool CheckCollision(float x1, float y1, int w1, int h1, float x2, float y2, int w2, int h2) {
+        return (x1 < x2 + w2 && x1 + w1 > x2 && y1 < y2 + h2 && y1 + h1 > y2);
+    }
+
     float GetX() const { return x; }
     float GetY() const { return y; }
     int GetWidth() const { return width; }
