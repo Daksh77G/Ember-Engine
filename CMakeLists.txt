@@ -6,10 +6,11 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 find_package(SDL2 REQUIRED)
 
-# We are adding EngineRender.cpp here!
+# Includes our new Update file
 add_executable(EmberEngine 
     src/main.cpp 
     src/Engine.cpp
+    src/EngineUpdate.cpp
     src/EngineRender.cpp
 )
 
