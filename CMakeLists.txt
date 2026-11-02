@@ -6,16 +6,12 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 find_package(SDL2 REQUIRED)
 
+# We are adding EngineRender.cpp here!
 add_executable(EmberEngine 
     src/main.cpp 
     src/Engine.cpp
+    src/EngineRender.cpp
 )
 
-target_include_directories(EmberEngine PRIVATE 
-    include 
-    ${SDL2_INCLUDE_DIRS}
-)
-
-target_link_libraries(EmberEngine PRIVATE 
-    ${SDL2_LIBRARIES}
-)
+target_include_directories(EmberEngine PRIVATE include ${SDL2_INCLUDE_DIRS})
+target_link_libraries(EmberEngine PRIVATE ${SDL2_LIBRARIES})

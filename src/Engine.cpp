@@ -8,13 +8,20 @@
 #include <algorithm>
 
 Engine::Engine() : isRunning(false), window(nullptr), renderer(nullptr),
-                   windowWidth(1280), windowHeight(720), windowTitle("Ember Engine - Platformer Blueprint"),
-                   playerSpeed(400.0f), playerX(100.0f), playerY(100.0f), velocityY(0.0f),
-                   isGrounded(false), moveLeft(false), moveRight(false),
-                   currentState(PlayerState::IDLE), stamina(100.0f), stateTimer(0.0f), rollDirX(0.0f) {
+                   windowWidth(1280), windowHeight(720), windowTitle("Ember Engine - Nail Combat Odyssey"),
+                   playerSpeed(400.0f), playerX(100.0f), playerY(400.0f), velocityY(0.0f),
+                   isGrounded(false), moveLeft(false), moveRight(false), facingDirection(1),
+                   currentState(PlayerState::IDLE), stamina(100.0f), stateTimer(0.0f), rollDirX(0.0f),
+                   isAttackActive(false), animFrame(0), animTimer(0.0f), cameraX(0.0f) {
     LoadConfiguration();
-    // Define a solid ground platform spanning across the bottom of the 1280x720 screen
-    groundPlatform = { 0, 620, 1280, 100 };
+    platforms.push_back({ 0, 620, 3200, 100 });    
+    platforms.push_back({ 350,  460, 200, 25 });   
+    platforms.push_back({ 650,  340, 250, 25 });   
+    platforms.push_back({ 1000, 240, 150, 25 });   
+    platforms.push_back({ 1300, 380, 300, 25 });   
+    platforms.push_back({ 1800, 480, 250, 25 });   
+    platforms.push_back({ 2200, 350, 400, 25 });   
+    attackHitbox = { 0, 0, 0, 0 };
 }
 
 void Engine::LoadConfiguration() {
@@ -29,7 +36,6 @@ void Engine::LoadConfiguration() {
             if (std::getline(sin, value)) {
                 if (key == "window_width")  windowWidth = std::stoi(value);
                 else if (key == "window_height") windowHeight = std::stoi(value);
-                else if (key == "window_title")  windowTitle = value;
             }
         }
     }
@@ -43,9 +49,9 @@ void Engine::Initialize() {
     renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
     SDL_RenderSetLogicalSize(renderer, 1280, 720);
 
-    // Spawning patrolling enemies directly on top of the ground platform level
-    gameObjects.push_back(new Enemy(400.0f, 560.0f, 60, 60, {220, 50, 50, 255}, 250.0f));
-    gameObjects.push_back(new Enemy(900.0f, 560.0f, 60, 60, {220, 50, 50, 255}, -200.0f));
+    gameObjects.push_back(new Enemy(500.0f,  560.0f, 60, 60, {220, 50, 50, 255}, 200.0f));
+    gameObjects.push_back(new Enemy(1400.0f, 560.0f, 60, 60, {220, 50, 50, 255}, -250.0f));
+    gameObjects.push_back(new Enemy(2350.0f, 560.0f, 60, 60, {220, 50, 50, 255}, 300.0f));
 
     isRunning = true;
 }
@@ -54,34 +60,32 @@ void Engine::ProcessInput() {
     SDL_Event event;
     while (SDL_PollEvent(&event)) {
         if (event.type == SDL_QUIT) isRunning = false;
-        
         if (event.type == SDL_KEYDOWN) {
             switch (event.key.keysym.sym) {
                 case SDLK_ESCAPE: isRunning = false; break;
-                case SDLK_a: case SDLK_LEFT:  moveLeft = true; break;
-                case SDLK_d: case SDLK_RIGHT: moveRight = true; break;
-                
-                // JUMP MECHANIC: Upward vertical impulse vector (Only allowed if touching ground!)
+                case SDLK_a: case SDLK_LEFT:  moveLeft = true; facingDirection = -1; break;
+                case SDLK_d: case SDLK_RIGHT: moveRight = true; facingDirection = 1; break;
                 case SDLK_w: case SDLK_UP:
                     if (isGrounded && currentState == PlayerState::IDLE) {
                         velocityY = JUMP_FORCE;
                         isGrounded = false;
-                        // Spawn a tiny smoke puff burst right at the feet upon launch
-                        for(int i=0; i<8; ++i) {
-                            particles.push_back(Particle(playerX + 32, playerY + 60, rand()%60-30, rand()%20-10, 0.2f, {200,200,200,180}));
-                        }
                     }
                     break;
-                
-                // HOLLOW KNIGHT DASH: Sharp committed lateral burst costing stamina
                 case SDLK_SPACE:
-                    if (currentState == PlayerState::IDLE && stamina >= 35.0f) {
-                        stamina -= 35.0f;
+                    if (currentState == PlayerState::IDLE && stamina >= 30.0f) {
+                        stamina -= 30.0f;
                         currentState = PlayerState::DODGING;
-                        stateTimer = 0.2f; // Dash burst duration window
-                        velocityY = 0.0f;  // Freeze gravity downward vectors entirely during dash duration
-                        rollDirX = (moveRight ? 1.0f : 0.0f) - (moveLeft ? 1.0f : 0.0f);
-                        if (rollDirX == 0.0f) rollDirX = (playerX > 640) ? -1.0f : 1.0f; 
+                        stateTimer = 0.2f;
+                        velocityY = 0.0f;
+                        rollDirX = (float)(facingDirection);
+                    }
+                    break;
+                case SDLK_j:
+                    if (currentState == PlayerState::IDLE && stamina >= 20.0f) {
+                        stamina -= 20.0f;
+                        currentState = PlayerState::ATTACKING;
+                        stateTimer = 0.15f; 
+                        isAttackActive = true;
                     }
                     break;
             }
@@ -94,105 +98,96 @@ void Engine::ProcessInput() {
         }
     }
 }
-
 void Engine::Update(double deltaTime) {
-    // 1. Process Core Movement and Platformer Physics
+    float previousY = playerY;
+
+    animTimer += deltaTime;
+    if (animTimer >= 0.15f) {
+        animTimer = 0.0f;
+        animFrame = (animFrame + 1) % 4; 
+    }
+
     if (currentState == PlayerState::IDLE) {
         if (moveLeft)  playerX -= playerSpeed * deltaTime;
         if (moveRight) playerX += playerSpeed * deltaTime;
 
-        // Apply constant acceleration from Gravity over time
         velocityY += GRAVITY * deltaTime;
         playerY += velocityY * deltaTime;
-
         stamina = std::min(MAX_STAMINA, stamina + STAMINA_REGEN_RATE * (float)deltaTime);
-        
-        if ((moveLeft || moveRight) && isGrounded) {
-            particles.push_back(Particle(playerX + 32, playerY + 60, rand() % 40 - 20, rand() % -20, 0.15f, {150, 150, 150, 130}));
-        }
     } 
     else if (currentState == PlayerState::DODGING) {
-        // High-speed air dash mechanic execution (Triple horizontal speed!)
-        playerX += rollDirX * (playerSpeed * 3.0f) * deltaTime;
-        
-        particles.push_back(Particle(playerX + 32, playerY + 32, rand() % 40 - 20, rand() % 40 - 20, 0.3f, {0, 190, 255, 255}));
-
+        playerX += rollDirX * (playerSpeed * 2.5f) * deltaTime;
         stateTimer -= deltaTime;
+        if (stateTimer <= 0.0f) currentState = PlayerState::IDLE;
+    }
+    else if (currentState == PlayerState::ATTACKING) {
+        stateTimer -= deltaTime;
+        
+        if (facingDirection == 1) {
+            attackHitbox = { (int)(playerX + PLAYER_SIZE), (int)(playerY + 8), 70, 48 };
+        } else {
+            attackHitbox = { (int)(playerX - 70), (int)(playerY + 8), 70, 48 };
+        }
+
+        particles.push_back(Particle((float)(attackHitbox.x + rand()%70), (float)(attackHitbox.y + rand()%48), (float)(facingDirection * 150), (float)(rand()%40-20), 0.15f, {255,255,255,200}));
+
         if (stateTimer <= 0.0f) {
             currentState = PlayerState::IDLE;
+            isAttackActive = false;
         }
     }
 
-    // 2. SOLID GROUND LAYER COLLISION INTERLOCK
-    // Check intersection between player bounding box and static ground platform level
-    if (GameObject::CheckCollision(playerX, playerY, PLAYER_SIZE, PLAYER_SIZE,
-                                    groundPlatform.x, groundPlatform.y, groundPlatform.w, groundPlatform.h)) {
-        playerY = groundPlatform.y - PLAYER_SIZE; // Snap cleanly on top of the ground
-        velocityY = 0.0f;                         // Cancel out downward falling velocity speed vectors
-        isGrounded = true;                        // Toggle grounded check flag to unlock jumping mechanics
-    } else {
-        isGrounded = false; // Player is mid-air falling through space
-    }
-
-    // Screen walls layout boundaries
     if (playerX < 0) playerX = 0;
-    if (playerX > 1280 - PLAYER_SIZE) playerX = 1280 - PLAYER_SIZE;
+    if (playerX > LEVEL_WIDTH - PLAYER_SIZE) playerX = (float)(LEVEL_WIDTH - PLAYER_SIZE);
 
-    // Process Environmental Enemies
-    for (auto obj : gameObjects) {
-        obj->Update(deltaTime);
-
-        if (currentState != PlayerState::DODGING) {
-            if (GameObject::CheckCollision(playerX, playerY, PLAYER_SIZE, PLAYER_SIZE,
-                                            obj->GetX(), obj->GetY(), obj->GetWidth(), obj->GetHeight())) {
-                std::cout << "Maneuver Failed! Respawning back at the bench." << std::endl;
-                playerX = 100.0f;
-                playerY = 100.0f;
-                velocityY = 0.0f;
-                stamina = MAX_STAMINA;
+    bool steppedOnPlatform = false;
+    for (size_t pIndex = 0; pIndex < platforms.size(); ++pIndex) {
+        SDL_Rect plat = platforms[pIndex];
+        if (velocityY >= 0.0f) {
+            if (GameObject::CheckCollision(playerX, playerY, PLAYER_SIZE, PLAYER_SIZE, (float)(plat.x), (float)(plat.y), plat.w, plat.h)) {
+                if (previousY + PLAYER_SIZE <= plat.y + 12) {
+                    playerY = (float)(plat.y - PLAYER_SIZE);
+                    velocityY = 0.0f;
+                    steppedOnPlatform = true;
+                }
             }
         }
     }
+    isGrounded = steppedOnPlatform;
 
-    // Process particles
+    cameraX = playerX - 640.0f + 32.0f;
+    if (cameraX < 0) cameraX = 0;
+    if (cameraX > LEVEL_WIDTH - 1280) cameraX = (float)(LEVEL_WIDTH - 1280);
+
+    for (size_t i = 0; i < gameObjects.size(); ) {
+        gameObjects[i]->Update(deltaTime);
+
+        if (isAttackActive && GameObject::CheckCollision((float)(attackHitbox.x), (float)(attackHitbox.y), attackHitbox.w, attackHitbox.h,
+                                        gameObjects[i]->GetX(), gameObjects[i]->GetY(), gameObjects[i]->GetWidth(), gameObjects[i]->GetHeight())) {
+            std::cout << "Enemy Struck!" << std::endl;
+            for(int p=0; p<15; ++p) {
+                particles.push_back(Particle(gameObjects[i]->GetX()+30, gameObjects[i]->GetY()+30, (float)(rand()%400-200), (float)(rand()%400-200), 0.3f, {220,100,50,255}));
+            }
+            delete gameObjects[i];
+            gameObjects.erase(gameObjects.begin() + i); 
+        } 
+        else {
+            if (currentState != PlayerState::DODGING) {
+                if (GameObject::CheckCollision(playerX, playerY, PLAYER_SIZE, PLAYER_SIZE,
+                                                gameObjects[i]->GetX(), gameObjects[i]->GetY(), gameObjects[i]->GetWidth(), gameObjects[i]->GetHeight())) {
+                    playerX = 100.0f; playerY = 400.0f; velocityY = 0.0f; stamina = MAX_STAMINA;
+                }
+            }
+            ++i;
+        }
+    }
+
     for (size_t i = 0; i < particles.size(); ) {
         particles[i].Update(deltaTime);
         if (particles[i].isDead) particles.erase(particles.begin() + i);
         else ++i;
     }
 }
-
-void Engine::Render() {
-    SDL_SetRenderDrawColor(renderer, 20, 20, 24, 255); // Deep ambient backdrop canvas
-    SDL_RenderClear(renderer);
-
-    // DRAW THE PHYSICAL ENVIRONMENT GROUND
-    SDL_SetRenderDrawColor(renderer, 45, 55, 66, 255); // Solid slate grey floor platform
-    SDL_RenderFillRect(renderer, &groundPlatform);
-
-    for (auto obj : gameObjects) obj->Render(renderer);
-    for (auto& p : particles) p.Render(renderer);
-
-    // Render Side-scroller player entity
-    SDL_Rect playerRect = { static_cast<int>(playerX), static_cast<int>(playerY), PLAYER_SIZE, PLAYER_SIZE };
-    if (currentState == PlayerState::DODGING) {
-        SDL_SetRenderDrawColor(renderer, 0, 190, 255, 255); // Bright blue shadow-dash hue
-    } else {
-        SDL_SetRenderDrawColor(renderer, 230, 230, 235, 255); // Pure pale Knight mask
-    }
-    SDL_RenderFillRect(renderer, &playerRect);
-
-    // DRAW HUD SOUL/STAMINA BAR UI
-    SDL_Rect staminaBg = { 20, 20, 200, 12 };
-    SDL_Rect staminaFg = { 20, 20, static_cast<int>(200 * (stamina / MAX_STAMINA)), 12 };
-    SDL_SetRenderDrawColor(renderer, 40, 40, 45, 255);
-    SDL_RenderFillRect(renderer, &staminaBg);
-    SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255); // Clean white vessel meter fill
-    SDL_RenderFillRect(renderer, &staminaFg);
-
-    SDL_RenderPresent(renderer);
-}
-
 void Engine::Clean() {
     std::cout << "Ember Engine cleaning up..." << std::endl;
     for (auto obj : gameObjects) delete obj;
@@ -206,6 +201,7 @@ void Engine::Clean() {
 void Engine::Run() {
     Initialize();
     auto lastTime = std::chrono::high_resolution_clock::now();
+    double targetFrameTime = 1.0 / 60.0;
     while (isRunning) {
         ProcessInput();
         auto currentTime = std::chrono::high_resolution_clock::now();
@@ -214,9 +210,10 @@ void Engine::Run() {
         Update(elapsed.count());
         Render();
         auto frameEndTime = std::chrono::high_resolution_clock::now();
-        auto frameDuration = std::chrono::duration_cast<std::chrono::milliseconds>(frameEndTime - currentTime);
-        if (frameDuration < FRAME_DELAY) {
-            std::this_thread::sleep_for(FRAME_DELAY - frameDuration);
+        std::chrono::duration<double> frameElapsed = frameEndTime - currentTime;
+        if (frameElapsed.count() < targetFrameTime) {
+            double sleepSecs = targetFrameTime - frameElapsed.count();
+            std::this_thread::sleep_for(std::chrono::duration<double>(sleepSecs));
         }
     }
     Clean();
