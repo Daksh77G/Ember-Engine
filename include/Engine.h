@@ -6,6 +6,14 @@
 #include <string>
 #include <vector>
 #include "GameObject.h"
+#include "Particle.h"
+
+// Souls Player States
+enum class PlayerState {
+    IDLE,
+    ATTACKING,
+    DODGING
+};
 
 class Engine {
 private:
@@ -21,14 +29,24 @@ private:
     std::string windowTitle;
     float playerSpeed;
 
-    // Controllable Player positions
+    // Player Core Variables
     float playerX;
     float playerY;
     const int PLAYER_SIZE = 64; 
     bool moveUp, moveDown, moveLeft, moveRight;
 
-    // Engine Object Registry Container
+    // Souls Combat Subsystems
+    PlayerState currentState;
+    float stamina;
+    const float MAX_STAMINA = 100.0f;
+    const float STAMINA_REGEN_RATE = 40.0f; // per second
+    
+    float stateTimer; // Tracks how long an attack or dodge lasts
+    float rollDirX, rollDirY; // Locks in dodge direction vector
+
+    // Engine Containers
     std::vector<GameObject*> gameObjects;
+    std::vector<Particle> particles;
 
     void LoadConfiguration();
     void Initialize();
