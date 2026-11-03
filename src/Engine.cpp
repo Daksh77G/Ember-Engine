@@ -12,12 +12,15 @@ Engine::Engine() : isRunning(false), window(nullptr), renderer(nullptr),
                    playerSpeed(400.0f), playerX(150.0f), playerY(400.0f), velocityY(0.0f),
                    isGrounded(false), moveLeft(false), moveRight(false), facingDirection(1),
                    currentState(PlayerState::IDLE), stamina(100.0f), stateTimer(0.0f), rollDirX(0.0f),
-                   isAttackActive(false), animFrame(0), animTimer(0.0f), cameraX(0.0f),
+                   isAttackActive(false), animFrame(0), animTimer(0.0f), cameraX(0.0f), cameraTargetX(0.0f),
                    currentRoom(-1), playerHealth(5), soulEnergy(0.0f), healChannelTimer(0.0f),
-                   prisonDoorHP(3), isPrisonDoorBroken(false), hasHitDoorThisSwing(false) {
+                   prisonDoorHP(3), isPrisonDoorBroken(false), hasHitDoorThisSwing(false),
+                   isShrineActivated(false), shrineGlowTimer(0.0f) {
     LoadConfiguration();
     attackHitbox = { 0, 0, 0, 0 };
+    // LAYOUT REVERSAL: The cell bars sit at x=700. The room exit gateway sits at the far right wall (x=1150).
     prisonDoorRect = { 700, 420, 24, 200 }; 
+    shrineHitbox = { 1050, 520, 40, 100 }; 
 }
 
 void Engine::LoadRoom(int roomID) {
@@ -35,10 +38,16 @@ void Engine::LoadRoom(int roomID) {
     if (currentRoom == 0) {
         platforms.push_back({ 0, 620, 1280, 100 }); 
         platforms.push_back({ 0, 0, 40, 720 });     
+        
         if (!isPrisonDoorBroken) {
-            platforms.push_back({ 700, 0, 40, 720 }); 
+            platforms.push_back({ 700, 0, 40, 720 }); // The solid iron door locks you inside the cell
         } else {
-            doors.push_back({ { 1150, 420, 80, 200 }, 1, 100.0f, 450.0f });
+            // Once broken, the cell wall crumbles into broken archway pillars
+            platforms.push_back({ 700, 0, 40, 300 });   
+            platforms.push_back({ 700, 520, 40, 100 });  
+            
+            // The active white gateway is hidden back at the far right wall of the whole room!
+            doors.push_back({ { 1150, 520, 40, 100 }, 1, 100.0f, 450.0f });
         }
     } 
     else if (currentRoom == 1) {
@@ -47,16 +56,18 @@ void Engine::LoadRoom(int roomID) {
         platforms.push_back({ 1200, 480, 350, 25 });  
         gameObjects.push_back(new Enemy(600.0f,  560.0f, 60, 60, {220, 50, 50, 255}, 160.0f));
         gameObjects.push_back(new Enemy(1400.0f, 420.0f, 60, 60, {220, 50, 50, 255}, -200.0f));
-        doors.push_back({ { 10, 420, 60, 200 }, 0, 640.0f, 450.0f });
-        doors.push_back({ { 2300, 420, 80, 200 }, 2, 100.0f, 450.0f });
+        
+        doors.push_back({ { 10, 520, 40, 100 }, 0, 1050.0f, 450.0f }); 
+        doors.push_back({ { 2350, 520, 40, 100 }, 2, 100.0f, 450.0f });
     }
     else if (currentRoom == 2) {
-        platforms.push_back({ 0, 620, 1280, 100 }); 
+        platforms.push_back({ 0, 620, 1800, 100 }); 
         platforms.push_back({ 200, 480, 250, 25 }); 
         platforms.push_back({ 500, 360, 250, 25 });
         platforms.push_back({ 800, 240, 300, 25 }); 
-        gameObjects.push_back(new Enemy(900.0f, 180.0f, 50, 50, {150, 40, 200, 255}, 220.0f));
-        doors.push_back({ { 10, 420, 80, 200 }, 1, 2200.0f, 450.0f });
+        gameObjects.push_back(new Enemy(650.0f, 300.0f, 50, 50, {150, 40, 200, 255}, 140.0f));
+        
+        doors.push_back({ { 10, 520, 40, 100 }, 1, 2200.0f, 450.0f });
     }
 }
 
@@ -118,7 +129,7 @@ void Engine::ProcessInput() {
                         currentState = PlayerState::ATTACKING;
                         stateTimer = 0.15f; 
                         isAttackActive = true;
-                        hasHitDoorThisSwing = false; // RESET INDEPENDENT SWING FLAG
+                        hasHitDoorThisSwing = false; 
                     }
                     break;
                 case SDLK_h:
