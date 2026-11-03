@@ -8,13 +8,11 @@
 #include "GameObject.h"
 #include "Particle.h"
 
-// Turn this off so the compiler skips the missing package!
-#define USE_SDL_IMAGE 0
-
 enum class PlayerState {
     IDLE,
     DODGING,
-    ATTACKING
+    ATTACKING,
+    HEALING
 };
 
 struct Door {
@@ -38,7 +36,7 @@ private:
     std::string windowTitle;
     float playerSpeed;
 
-    // Player Variables
+    // Player Coordinates
     float playerX;
     float playerY;
     float velocityY; 
@@ -49,11 +47,11 @@ private:
     const float JUMP_FORCE = -750.0f;  
     bool isGrounded;                   
 
-    // Movement & Combat Triggers
+    // Remapped Movement Triggers
     bool moveLeft, moveRight;
     int facingDirection; 
 
-    // State Mechanics
+    // Hollow Knight Core Mechanics Tracking
     PlayerState currentState;
     float stamina;
     const float MAX_STAMINA = 100.0f;
@@ -66,10 +64,23 @@ private:
     int animFrame;
     float animTimer;
 
-    // Camera and Level Geometry Bounds
+    // HUD & Health Vessel Tracking
+    int playerHealth;
+    const int MAX_HEALTH = 5;
+    float soulEnergy;
+    const float MAX_SOUL = 100.0f;
+    float healChannelTimer; 
+
+    // METROIDVANIA AREA LAYOUT ROUTING
     float cameraX;
     int currentRoom; 
     
+    // NARRATIVE INTEGRATION PROLOGUE
+    int prisonDoorHP;
+    bool isPrisonDoorBroken;
+    bool hasHitDoorThisSwing; // FIX: Prevents multi-hit frames
+    SDL_Rect prisonDoorRect;
+
     std::vector<SDL_Rect> platforms;
     std::vector<Door> doors; 
 
