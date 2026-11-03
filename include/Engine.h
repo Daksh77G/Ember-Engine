@@ -36,7 +36,7 @@ private:
     std::string windowTitle;
     float playerSpeed;
 
-    // Player Coordinates
+    // Player Variables
     float playerX;
     float playerY;
     float velocityY; 
@@ -51,7 +51,7 @@ private:
     bool moveLeft, moveRight;
     int facingDirection; 
 
-    // Hollow Knight Core Mechanics Tracking
+    // State Mechanics
     PlayerState currentState;
     float stamina;
     const float MAX_STAMINA = 100.0f;
@@ -71,15 +71,25 @@ private:
     const float MAX_SOUL = 100.0f;
     float healChannelTimer; 
 
-    // METROIDVANIA AREA LAYOUT ROUTING
+    // CAMERA PANNING & ENVIRONMENT BOUNDS
     float cameraX;
+    float cameraTargetX; 
     int currentRoom; 
     
-    // NARRATIVE INTEGRATION PROLOGUE
+    // INTRODUCTION LEVEL MECHANICS
     int prisonDoorHP;
     bool isPrisonDoorBroken;
-    bool hasHitDoorThisSwing; // FIX: Prevents multi-hit frames
+    bool hasHitDoorThisSwing; 
     SDL_Rect prisonDoorRect;
+
+    // EMBER SHRINE INTERACTION CONTEXT
+    SDL_Rect shrineHitbox;
+    bool isShrineActivated;
+    float shrineGlowTimer;
+
+    // CINEMATIC AREA TEXT SYSTEMS
+    float areaTitleCardTimer; // Handles fading text out after 2.5 seconds
+    const char* currentAreaName;
 
     std::vector<SDL_Rect> platforms;
     std::vector<Door> doors; 
@@ -93,6 +103,7 @@ private:
     void ProcessInput();
     void Update(double deltaTime);
     void Render();
+    void RenderHUD(); 
     void Clean();
     
     void LoadRoom(int roomID);

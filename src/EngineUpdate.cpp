@@ -1,9 +1,9 @@
 #include "Engine.h"
 #include "Enemy.h"
 #include <iostream>
-#include <thread>
 #include <cstdlib>
 #include <algorithm>
+#include <cmath>
 
 void Engine::Update(double deltaTime) {
     float previousY = playerY;
@@ -12,6 +12,12 @@ void Engine::Update(double deltaTime) {
     if (animTimer >= 0.15f) {
         animTimer = 0.0f;
         animFrame = (animFrame + 1) % 4; 
+    }
+
+    shrineGlowTimer += deltaTime * 3.0f;
+
+    if (areaTitleCardTimer > 0.0f) {
+        areaTitleCardTimer -= (float)deltaTime;
     }
 
     if (currentState == PlayerState::IDLE) {
@@ -36,13 +42,12 @@ void Engine::Update(double deltaTime) {
         }
         particles.push_back(Particle((float)(attackHitbox.x + rand()%70), (float)(attackHitbox.y + rand()%48), (float)(facingDirection * 150), (float)(rand()%40-20), 0.15f, {255,255,255,200}));
         
-        // INTERLOCK CHRONO RESOLUTION LAYER
         if (!isPrisonDoorBroken && currentRoom == 0 && !hasHitDoorThisSwing) {
             if (GameObject::CheckCollision((float)attackHitbox.x, (float)attackHitbox.y, attackHitbox.w, attackHitbox.h,
                                             (float)prisonDoorRect.x, (float)prisonDoorRect.y, prisonDoorRect.w, prisonDoorRect.h)) {
                 prisonDoorHP--;
-                hasHitDoorThisSwing = true; // GATE ACTIVE LOCKOUT
-                std::cout << "CLANG! Prison bar integrity weakened. HP: " << prisonDoorHP << std::endl;
+                hasHitDoorThisSwing = true; 
+                std::cout << "CLANG! Prison bar HP: " << prisonDoorHP << std::endl;
                 
                 for(int p=0; p<8; ++p) {
                     particles.push_back(Particle((float)prisonDoorRect.x+10, (float)prisonDoorRect.y+80, (float)(rand()%160-80), (float)(rand()%160-80), 0.2f, {230,126,34,255}));
@@ -50,7 +55,6 @@ void Engine::Update(double deltaTime) {
 
                 if (prisonDoorHP <= 0) {
                     isPrisonDoorBroken = true;
-                    std::cout << "CRASH! The prison door breaks apart! Escape path cleared!" << std::endl;
                     currentRoom = -1; 
                     LoadRoom(0);      
                 }
@@ -81,7 +85,7 @@ void Engine::Update(double deltaTime) {
         }
     }
 
-    int currentLevelMaxX = (currentRoom == 0) ? 1280 : ((currentRoom == 1) ? 2400 : 1280);
+    int currentLevelMaxX = (currentRoom == 0) ? 1280 : ((currentRoom == 1) ? 2400 : 1800);
 
     if (!isPrisonDoorBroken && currentRoom == 0) {
         if (playerX + PLAYER_SIZE > prisonDoorRect.x && playerX < prisonDoorRect.x + prisonDoorRect.w) {
@@ -107,9 +111,38 @@ void Engine::Update(double deltaTime) {
     }
     isGrounded = steppedOnPlatform;
 
-    cameraX = playerX - 640.0f + 32.0f;
-    if (cameraX < 0) cameraX = 0;
-    if (cameraX > currentLevelMaxX - 1280) cameraX = (float)(currentLevelMaxX - 1280);
+    cameraTargetX = playerX - 640.0f + 32.0f;
+    if (cameraTargetX < 0) cameraTargetX = 0;
+    if (cameraTargetX > currentLevelMaxX - 1280) cameraTargetX = (float)(currentLevelMaxX - 1280);
+
+    cameraX += (cameraTargetX - cameraX) * 5.0f * (float)deltaTime;
+
+    if (currentRoom == 2) {
+        if (GameObject::CheckCollision(playerX, playerY, PLAYER_SIZE, PLAYER_SIZE,
+                                        (float)shrineHitbox.x, (float)shrineHitbox.y, shrineHitbox.w, shrineHitbox.h)) {
+            if (!isShrineActivated) {
+                isShrineActivated = true;
+                playerHealth = MAX_HEALTH; 
+                std::cout << "CHECKPOINT RESTORED: Saved at Ember Altar!" << std::endl;
+                
+                for (int p = 0; p < 25; ++p) {
+                    particles.push_back(Particle((float)shrineHitbox.x + 20, (float)shrineHitbox.y + 50, (float)(rand()%120-60), (float)(-150 - rand()%100), 0.6f, {241, 196, 15, 255}));
+                }
+            }
+        } else {
+            if (playerX < shrineHitbox.x - 200) isShrineActivated = false;
+        }
+    }
+
+    for (size_t dIndex = 0; dIndex < doors.size(); ++dIndex) {
+        Door door = doors[dIndex];
+        if ((rand() % 100) < 40) {
+            float pY = (float)(door.hitbox.y + (rand() % door.hitbox.h));
+            float pVX = (door.hitbox.x > 1000) ? -350.0f - (rand() % 150) : 350.0f + (rand() % 150);
+            float pLife = 0.4f + (static_cast<float>(rand() % 100) / 200.0f);
+            particles.push_back(Particle((float)door.hitbox.x + 10, pY, pVX, (float)(rand() % 20 - 10), pLife, {255, 255, 255, 240}));
+        }
+    }
 
     for (size_t dIndex = 0; dIndex < doors.size(); ++dIndex) {
         Door door = doors[dIndex];
@@ -124,8 +157,24 @@ void Engine::Update(double deltaTime) {
 
     for (size_t i = 0; i < gameObjects.size(); ) {
         Enemy* enemy = dynamic_cast<Enemy*>(gameObjects[i]);
-        if (enemy) enemy->UpdateWithPhysics(deltaTime, platforms);
-        else gameObjects[i]->Update(deltaTime);
+        
+        // INTERLOCK UPGRADE: Run the advanced combat AI loops pass
+        if (enemy) {
+            enemy->UpdateWithAI(deltaTime, platforms, playerX, playerY, PLAYER_SIZE);
+            
+            // MONSTER OFFENSIVE: If enemy swings jaws, inflict real mask damage frame updates
+            if (enemy->GetIsMonsterAttacking() && (rand() % 100 < 5) && currentState != PlayerState::DODGING) {
+                float dist = std::abs(enemy->GetX() - playerX);
+                if (dist < 80.0f && std::abs(enemy->GetY() - playerY) < 50.0f) {
+                    playerHealth--;
+                    std::cout << "SLASHED BY BUG! Remaining Masks: " << playerHealth << std::endl;
+                    playerX = (enemy->GetDirection() == 1) ? playerX + 80.0f : playerX - 80.0f;
+                    velocityY = -250.0f;
+                }
+            }
+        } else {
+            gameObjects[i]->Update(deltaTime);
+        }
 
         if (isAttackActive && GameObject::CheckCollision((float)(attackHitbox.x), (float)(attackHitbox.y), attackHitbox.w, attackHitbox.h,
                                         gameObjects[i]->GetX(), gameObjects[i]->GetY(), gameObjects[i]->GetWidth(), gameObjects[i]->GetHeight())) {
@@ -156,56 +205,53 @@ void Engine::Update(double deltaTime) {
                         particles.push_back(Particle(playerX+32, playerY+32, (float)(rand()%200-100), (float)(rand()%200-100), 0.25f, {16,16,20,255}));
                     }
                     if (playerHealth <= 0) {
-                        isPrisonDoorBroken = false; prisonDoorHP = 3;
-                        LoadRoom(0);
-                        playerX = 150.0f; playerY = 400.0f; playerHealth = 5; soulEnergy = 0.0f;
+                        if (isShrineActivated) {
+                            LoadRoom(2); playerX = 900.0f; playerY = 500.0f;
+                        } else {
+                            isPrisonDoorBroken = false; prisonDoorHP = 3; LoadRoom(0); playerX = 150.0f; playerY = 400.0f;
+                        }
+                        playerHealth = 5; soulEnergy = 0.0f;
                     } else {
-                        playerX = (facingDirection == 1) ? playerX - 120.0f : playerX + 120.0f;
-                    }
-                    velocityY = -300.0f; 
-                    stamina = MAX_STAMINA;
-                }
-            }
-            ++i;
-        }
-    }
-
-    for (size_t i = 0; i < particles.size(); ) {
-        particles[i].Update(deltaTime);
-        if (particles[i].isDead) particles.erase(particles.begin() + i);
-        else ++i;
-    }
+playerX = (facingDirection == 1) ? playerX - 120.0f : playerX + 120.0f;
 }
-
+velocityY = -300.0f;
+stamina = MAX_STAMINA;
+}
+}
+++i;
+}
+}
+for (size_t i = 0; i < particles.size(); ) {
+particles[i].Update(deltaTime);
+if (particles[i].isDead) particles.erase(particles.begin() + i);
+else ++i;
+}
+}
 void Engine::Clean() {
-    std::cout << "Ember Engine cleaning up..." << std::endl;
-    for (auto obj : gameObjects) delete obj;
-    gameObjects.clear();
-    particles.clear();
-    if (renderer) SDL_DestroyRenderer(renderer);
-    if (window) SDL_DestroyWindow(window);
-    SDL_Quit();
+std::cout << "Ember Engine cleaning up..." << std::endl;
+for (auto obj : gameObjects) delete obj;
+gameObjects.clear();
+particles.clear();
+if (renderer) SDL_DestroyRenderer(renderer);
+if (window) SDL_DestroyWindow(window);
+SDL_Quit();
 }
-
 void Engine::Run() {
-    Initialize();
-    auto lastTime = std::chrono::high_resolution_clock::now();
-    double targetFrameTime = 1.0 / 60.0;
-    while (isRunning) {
-        ProcessInput();
-        auto currentTime = std::chrono::high_resolution_clock::now();
-        std::chrono::duration<double> elapsed = currentTime - lastTime;
-        lastTime = currentTime;
-        Update(elapsed.count());
-        Render();
-        auto frameEndTime = std::chrono::high_resolution_clock::now();
-        std::chrono::duration<double> frameElapsed = frameEndTime - currentTime;
-        if (frameElapsed.count() < targetFrameTime) {
-            double sleepSecs = targetFrameTime - frameElapsed.count();
-            std::this_thread::sleep_for(std::chrono::duration<double>(sleepSecs));
-        }
-    }
-    Clean();
+Initialize();
+Uint32 lastTicks = SDL_GetTicks();
+const Uint32 TARGET_FPS_MS = 16;
+while (isRunning) {
+Uint32 startTicks = SDL_GetTicks();
+double elapsedSeconds = (double)(startTicks - lastTicks) / 1000.0;
+lastTicks = startTicks;
+ProcessInput();
+Update(elapsedSeconds);
+Render();
+Uint32 frameTicks = SDL_GetTicks() - startTicks;
+if (frameTicks < TARGET_FPS_MS) {
+SDL_Delay(TARGET_FPS_MS - frameTicks);
 }
-
+}
+Clean();
+}
 void Engine::Stop() { isRunning = false; }
