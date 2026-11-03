@@ -14,6 +14,8 @@ void Engine::TryOpenShrineMenu() {
     if (distanceX >= 110.0f || feetDistance >= 6.0f ||
         std::abs(player.velocityY) >= 40.0f) return;
 
+    player.ClearJumpBuffer();
+    player.coyoteTimer = 0.0f;
     shrineState.menuOpen = true;
     shrineState.selection = 0;
     shrineState.restX = player.x;
@@ -53,7 +55,8 @@ void Engine::HandleShrineMenuKey(SDL_Keycode key) {
             } else {
                 player.maxHealth = Player::MAX_HEALTH + progression.healthUpgrades;
                 player.health = std::min(player.maxHealth, player.health + 1);
-                shrineState.message = "MAX HEALTH INCREASED";
+                shrineState.message = SaveGame()
+                    ? "MAX HEALTH INCREASED - SAVED" : "UPGRADED - SAVE FAILED";
             }
             shrineState.messageTimer = 2.5f;
         } else {
@@ -95,6 +98,8 @@ bool Engine::UpdateShrineRest(double deltaTime) {
             shrineState.checkpointX = shrineState.restX;
             shrineState.checkpointY = shrineState.restY;
             isShrineActivated = true;
+            shrineState.message = SaveGame()
+                ? "RESTORED - PROGRESS SAVED" : "RESTORED - SAVE FAILED";
             std::cout << "Rest complete. Session checkpoint set." << std::endl;
         }
     }
@@ -104,10 +109,7 @@ bool Engine::UpdateShrineRest(double deltaTime) {
 void Engine::RespawnAtCheckpoint() {
     const bool hasCheckpoint = shrineState.checkpointRoom >= 0;
     const int targetRoom = hasCheckpoint ? shrineState.checkpointRoom : 0;
-    if (!hasCheckpoint) {
-        isPrisonDoorBroken = false;
-        prisonDoorHP = 3;
-    }
+    if (!isPrisonDoorBroken) prisonDoorHP = 3;
     currentRoom = -1;
     LoadRoom(targetRoom);
     player.x = hasCheckpoint ? shrineState.checkpointX : 150.0f;
@@ -133,3 +135,9 @@ void Engine::RespawnAtCheckpoint() {
     std::cout << "Respawned. Ash and upgrades retained for this session."
               << std::endl;
 }
+
+
+
+
+
+

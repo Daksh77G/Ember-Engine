@@ -1,40 +1,45 @@
 #include "Player.h"
 #include <algorithm>
 
+// POLISH_A: actions share vertical physics; jump assistance never adds a midair jump.
 void Player::UpdateMovement(double deltaTime) {
+    const float dt = std::max(0.0f, static_cast<float>(deltaTime));
+    if (isGrounded) coyoteTimer = COYOTE_TIME;
+    else coyoteTimer = std::max(0.0f, coyoteTimer - dt);
+    jumpBufferTimer = std::max(0.0f, jumpBufferTimer - dt);
+    TryBufferedJump();
+
     if (currentState == PlayerState::IDLE) {
-        if (moveLeft) {
-            x -= speed * deltaTime;
-        }
-
-        if (moveRight) {
-            x += speed * deltaTime;
-        }
-
-        velocityY += GRAVITY * deltaTime;
-        y += velocityY * deltaTime;
-
-        stamina = std::min(
-            MAX_STAMINA,
-            stamina + STAMINA_REGEN_RATE * static_cast<float>(deltaTime)
-        );
-    }
-    else if (currentState == PlayerState::DODGING) {
-        x += rollDirX * (speed * 2.5f) * deltaTime;
-
-        stateTimer -= static_cast<float>(deltaTime);
-
+        if (moveLeft) x -= speed * dt;
+        if (moveRight) x += speed * dt;
+        stamina = std::min(MAX_STAMINA, stamina + STAMINA_REGEN_RATE * dt);
+    } else if (currentState == PlayerState::DODGING) {
+        x += rollDirX * speed * 2.5f * dt;
+        stateTimer -= dt;
         if (stateTimer <= 0.0f) {
+            stateTimer = 0.0f;
             currentState = PlayerState::IDLE;
         }
     }
+
+    // Falling, rising, and collision continue during attacks, dodges, and healing.
+    velocityY += GRAVITY * dt;
+    y += velocityY * dt;
 }
 
 void Player::Jump() {
-    if (isGrounded && currentState == PlayerState::IDLE) {
-        velocityY = JUMP_FORCE;
-        isGrounded = false;
-    }
+    jumpBufferTimer = JUMP_BUFFER_TIME;
+    TryBufferedJump();
+}
+
+bool Player::TryBufferedJump() {
+    if (jumpBufferTimer <= 0.0f || currentState != PlayerState::IDLE ||
+        (!isGrounded && coyoteTimer <= 0.0f)) return false;
+    jumpBufferTimer = 0.0f;
+    coyoteTimer = 0.0f;
+    velocityY = JUMP_FORCE;
+    isGrounded = false;
+    return true;
 }
 
 void Player::StartDodge() {
@@ -42,7 +47,6 @@ void Player::StartDodge() {
         stamina -= 30.0f;
         currentState = PlayerState::DODGING;
         stateTimer = 0.2f;
-        velocityY = 0.0f;
         rollDirX = static_cast<float>(facingDirection);
     }
 }
@@ -111,8 +115,7 @@ bool Player::StartHealing() {
 }
 
 bool Player::UpdateHealing(double deltaTime) {
-    velocityY += GRAVITY * deltaTime;
-    y += velocityY * deltaTime;
+    // Vertical integration is owned by UpdateMovement().
 
     healChannelTimer -= static_cast<float>(deltaTime);
 
@@ -132,5 +135,8 @@ void Player::CancelHealing() {
         currentState = PlayerState::IDLE;
     }
 }
+
+
+
 
 

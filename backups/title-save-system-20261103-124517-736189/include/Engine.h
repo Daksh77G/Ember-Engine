@@ -1,0 +1,92 @@
+#ifndef ENGINE_H
+#define ENGINE_H
+
+#include <SDL2/SDL.h>
+#include <chrono>
+#include <string>
+#include <vector>
+
+#include "Player.h"
+#include "Particle.h"
+#include "Room.h"
+#include "EnemyManager.h"
+#include "Camera.h"
+#include "InputManager.h"
+#include "Texture.h"
+#include "ShrineState.h"
+#include "Progression.h"
+#include <unordered_set>
+
+struct Door {
+    SDL_Rect hitbox;
+    int targetRoom;
+    float spawnPlayerX;
+    float spawnPlayerY;
+};
+
+class Engine {
+private:
+    bool isRunning;
+    SDL_Window* window;
+    SDL_Renderer* renderer;
+
+    const int TARGET_FPS = 60;
+    const std::chrono::milliseconds FRAME_DELAY{1000 / TARGET_FPS};
+
+    int windowWidth;
+    int windowHeight;
+    std::string windowTitle;
+
+    Player player;
+    Camera camera;
+    InputManager inputManager;
+    Texture playerIdleTexture;
+    Texture playerWalkTextures[6];
+    Texture stoneTilesTexture;
+    Texture platformPiecesTexture;
+
+
+    int currentRoom;
+    int prisonDoorHP;
+    bool isPrisonDoorBroken;
+    bool hasHitDoorThisSwing;
+    SDL_Rect prisonDoorRect;
+    SDL_Rect shrineHitbox;
+    bool isShrineActivated;
+    ShrineState shrineState;
+    Progression progression;
+    std::unordered_set<Enemy*> hitEnemiesThisSwing;
+    float playerHurtTimer = 0.0f;
+    float shrineGlowTimer;
+    float areaTitleCardTimer;
+    const char* currentAreaName;
+
+    Room room;
+    std::vector<Door> doors;
+    EnemyManager enemyManager;
+    std::vector<Particle> particles;
+
+    void LoadConfiguration();
+    void Initialize();
+    void ProcessInput();
+    void Update(double deltaTime);
+    void Render();
+    void RenderHUD();
+    void Clean();
+    void LoadRoom(int roomID);
+    bool UpdateShrineRest(double deltaTime);
+    void RespawnAtCheckpoint();
+    void TryOpenShrineMenu();
+    void HandleShrineMenuKey(SDL_Keycode key);
+    void RenderShrineMenu();
+    void AwardAsh(int amount);
+
+public:
+    Engine();
+    void Run();
+    void Stop();
+};
+
+#endif
+
+

@@ -20,6 +20,11 @@ public:
     static constexpr float STAMINA_REGEN_RATE = 40.0f;
     static constexpr float MAX_SOUL = 100.0f;
 
+    static constexpr float COYOTE_TIME = 0.08f;
+    static constexpr float JUMP_BUFFER_TIME = 0.12f;
+    float coyoteTimer = 0.0f;
+    float jumpBufferTimer = 0.0f;
+
     float x;
     float y;
     float velocityY;
@@ -57,6 +62,8 @@ public:
     void UpdateMovement(double deltaTime);
     void UpdateAnimation(double deltaTime);
     void Jump();
+    bool TryBufferedJump();
+    void ClearJumpBuffer() { jumpBufferTimer = 0.0f; }
     void StartDodge();
 
     bool StartAttack();
@@ -69,5 +76,8 @@ public:
 };
 
 #endif
+
+
+
 
 

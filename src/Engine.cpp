@@ -13,7 +13,7 @@ Engine::Engine()
       renderer(nullptr),
       windowWidth(1280),
       windowHeight(720),
-      windowTitle("Ember Engine - Mythic Chronicles"),
+      windowTitle("Ashen Hollow"),
       currentRoom(-1),
       prisonDoorHP(3),
       isPrisonDoorBroken(false),
@@ -32,6 +32,11 @@ void Engine::LoadRoom(int roomID) {
     if (!room.Load(roomID, isPrisonDoorBroken)) return;
 
     currentRoom = roomID;
+    lighting.Invalidate();
+    graveyardSignOpen = false;
+    ResetGraveyardArena();
+    ResetPolish();
+    discoveredAreas.insert(roomID);
     hitEnemiesThisSwing.clear();
     enemyManager.Clear();
     doors.clear();
@@ -105,7 +110,12 @@ void Engine::Initialize() {
                   << platformPiecesTexture.GetHeight() << std::endl;
     }
 
-    LoadRoom(0);
+    if (!architectureTexture.Load(renderer, "assets/tilesets/03_architecture_decor.png")) {
+        std::cerr << "Architecture art unavailable; gameplay still works." << std::endl;
+    }
+    lighting.Initialize(renderer);
+    RefreshContinue();
+    frontend.mode = FrontendMode::TITLE;
     isRunning = true;
 }
 
@@ -113,13 +123,41 @@ void Engine::ProcessInput() {
     SDL_Event event;
     while (SDL_PollEvent(&event)) {
         if (event.type == SDL_QUIT) {
-            isRunning = false;
+            if (!frontend.sessionStarted || SaveGame()) isRunning = false;
             continue;
         }
         if (event.type == SDL_WINDOWEVENT &&
             event.window.event == SDL_WINDOWEVENT_FOCUS_LOST) {
             player.moveLeft = false;
             player.moveRight = false;
+        }
+        if (event.type == SDL_KEYDOWN && !event.key.repeat) {
+            if (event.key.keysym.sym == SDLK_F8) {
+                polish.shakeEnabled = !polish.shakeEnabled;
+                camera.SetShake(0.0f);
+                frontend.saveNotice = polish.shakeEnabled ? "SCREEN SHAKE ON" : "SCREEN SHAKE OFF";
+                frontend.saveNoticeTimer = 2.0f;
+                continue;
+            }
+            if (event.key.keysym.sym == SDLK_F7) {
+                lighting.Toggle();
+                frontend.saveNotice = lighting.Enabled() ? "LIGHTING ON" : "LIGHTING OFF";
+                frontend.saveNoticeTimer = 2.0f;
+                continue;
+            }
+            if (event.key.keysym.sym == SDLK_F6) {
+                const int quality = lighting.CycleQuality(renderer);
+                frontend.saveNotice = quality == 0 ? "LIGHTING LOW" :
+                    (quality == 1 ? "LIGHTING MEDIUM" : "LIGHTING HIGH");
+                frontend.saveNoticeTimer = 2.0f;
+                continue;
+            }
+        }
+        if (HandleFrontendEvent(event)) continue;
+        if (HandleGraveyardSignEvent(event)) continue;
+        if (IsGraveyardIntroActive()) {
+            if (event.type == SDL_KEYDOWN && !event.key.repeat && event.key.keysym.sym == SDLK_ESCAPE) OpenPauseMenu();
+            continue;
         }
         if (shrineState.menuOpen) {
             if (event.type == SDL_KEYDOWN && !event.key.repeat) {
@@ -132,20 +170,34 @@ void Engine::ProcessInput() {
             if (event.key.repeat && key != SDLK_a && key != SDLK_d &&
                 key != SDLK_LEFT && key != SDLK_RIGHT) continue;
             switch (key) {
-                case SDLK_ESCAPE: isRunning = false; break;
+                case SDLK_ESCAPE: OpenPauseMenu(); break;
                 case SDLK_a: case SDLK_LEFT:
                     player.moveLeft = true; player.facingDirection = -1; break;
                 case SDLK_d: case SDLK_RIGHT:
                     player.moveRight = true; player.facingDirection = 1; break;
                 case SDLK_w: case SDLK_UP: player.Jump(); break;
-                case SDLK_LSHIFT: player.StartDodge(); break;
+                case SDLK_LSHIFT:
+                    if (player.currentState == PlayerState::IDLE && player.stamina < 30.0f)
+                        ShowActionFeedback("NOT ENOUGH STAMINA", true);
+                    else player.StartDodge();
+                    break;
                 case SDLK_e:
                     if (player.StartAttack()) {
                         hasHitDoorThisSwing = false;
                         hitEnemiesThisSwing.clear();
+                        graveboundCombat.hitByCurrentSwing=false;
+                    } else if (player.currentState == PlayerState::IDLE && player.stamina < 20.0f) {
+                        ShowActionFeedback("NOT ENOUGH STAMINA", true);
                     }
                     break;
-                case SDLK_h: player.StartHealing(); break;
+                case SDLK_h:
+                    if (player.currentState == PlayerState::IDLE) {
+                        if (player.health >= player.maxHealth) ShowActionFeedback("HEALTH IS FULL");
+                        else if (player.soulEnergy < 33.0f) ShowActionFeedback("NOT ENOUGH SOUL", false, true);
+                        else if (!player.isGrounded) ShowActionFeedback("LAND BEFORE HEALING");
+                        else player.StartHealing();
+                    }
+                    break;
                 case SDLK_r: TryOpenShrineMenu(); break;
                 default: break;
             }
@@ -159,5 +211,14 @@ void Engine::ProcessInput() {
         }
     }
 }
+
+
+
+
+
+
+
+
+
 
 

@@ -22,6 +22,19 @@ add_executable(AshenHollow
     src/EngineUpdate.cpp
     src/EngineShrine.cpp
     src/EngineProgression.cpp
+    src/EnginePolish.cpp
+    src/EngineGraveyardSign.cpp
+    src/EngineGraveyardScenery.cpp
+    src/EngineGraveyardArena.cpp
+    src/EngineGraveboundIntro.cpp
+    src/EngineGraveboundCombat.cpp
+    src/EngineFrontend.cpp
+    src/EngineTitle.cpp
+    src/EngineLevelDesign.cpp
+    src/EngineLighting.cpp
+    src/LightingSystem.cpp
+    src/EngineSave.cpp
+    src/SaveStore.cpp
     src/EngineRender.cpp
     src/EngineRenderHUD.cpp
     src/Texture.cpp
@@ -37,5 +50,14 @@ target_link_libraries(AshenHollow PRIVATE
     ${SDL2_LIBRARIES}
     ${PNG_LIBRARY}
 )
+
+
+
+
+
+
+
+
+
 
 

@@ -5,3 +5,4 @@
 3 overgrown_courtyard.area
 
 4 ashen_outskirts.area
+5 hollow_graveyard.area

@@ -14,11 +14,19 @@ void DrawPixelString(SDL_Renderer* ren, const char* text, int x, int y, int size
 }
 
 void Engine::Render() {
+    if (ShouldRenderTitle()) {
+        RenderTitleScreen();
+        RenderFrontendOverlay();
+        SDL_RenderPresent(renderer);
+        return;
+    }
     SDL_SetRenderDrawColor(renderer, room.background.r, room.background.g, room.background.b, 255); 
     SDL_RenderClear(renderer);
 
     // OUTDOOR_SCENERY_V1
-    if (room.outdoors) {
+    if (currentRoom == 5) {
+        RenderGraveyardBackdrop();
+    } else if (room.outdoors) {
         // Muted daylight sky. Leave foreground platforms to their normal pass.
         for (int y = 0; y < 720; y += 4) {
             const float t = static_cast<float>(y) / 720.0f;
@@ -82,36 +90,6 @@ void Engine::Render() {
         }
     }
 
-    // ASHEN_LIGHTING_V1
-    // Layered radial glow; ordinary SDL blending, no shaders required.
-    auto drawGlow = [&](int cx, int cy, int radius,
-                        Uint8 red, Uint8 green, Uint8 blue,
-                        float strength) {
-        SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_ADD);
-
-        for (int layer = 0; layer < 8; ++layer) {
-            const int r = radius * (8 - layer) / 8;
-            const Uint8 alpha =
-                static_cast<Uint8>(strength * (2.0f + layer * 0.7f));
-            SDL_SetRenderDrawColor(renderer, red, green, blue, alpha);
-
-            for (int y = -r; y < r; y += 4) {
-                const int sampleY = y + 2;
-                const int squared = r * r - sampleY * sampleY;
-                if (squared <= 0) continue;
-
-                const int halfWidth =
-                    static_cast<int>(std::sqrt(static_cast<float>(squared)));
-                SDL_Rect band = {
-                    cx - halfWidth, cy + y, halfWidth * 2, 4
-                };
-                SDL_RenderFillRect(renderer, &band);
-            }
-        }
-
-        SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_NONE);
-    };
-
     const float parallaxOffsetX = camera.GetX() * 0.3f;
 
     if (!room.outdoors) {
@@ -156,6 +134,8 @@ void Engine::Render() {
         DrawPixelString(renderer, "SHIFT DASH", bX + 30, 325, 12);
         DrawPixelString(renderer, "H HEAL", bX + 30, 365, 12);
     }
+
+    RenderRoomDecor();
 
     // Platforms
     // Visual textures only: room.platforms remains unchanged.
@@ -318,7 +298,7 @@ void Engine::Render() {
     }
 
     // A little moss on outdoor ruins; purely visual.
-    if (room.outdoors) {
+    if (room.outdoors && currentRoom != 5) {
         for (const SDL_Rect& platform : room.platforms) {
             if (platform.w <= platform.h) continue;
             const int x = static_cast<int>(platform.x - camera.GetX());
@@ -360,93 +340,175 @@ void Engine::Render() {
         SDL_SetRenderDrawColor(renderer, 76, 92, 107, 255); SDL_RenderFillRect(renderer, &lintel);
     }
 
-    // Advanced Shaped Beetle Enemy
-    for (size_t i = 0; i < enemyManager.GetEnemies().size(); ++i) {
-        Enemy* enemy = enemyManager.GetEnemies()[i].get();
+    RenderGraveyardGround();
+    RenderGraveyardArenaMarker();
+    RenderWorldContactShadows();
+    RenderShrineWorld();
+    RenderGraveyardSignWorld();
+    RenderGraveboundIntroWorld();
+    RenderGraveboundCombatFX();
 
-        float oX = enemy->GetX() - camera.GetX();
-        float oY = enemy->GetY();
-        int oW = enemy->GetWidth();
-        int oH = enemy->GetHeight();
+    // CRAWLER_ANIMATION_V2: attack poses, no visible hitbox overlay.
+    for (const auto& enemyPtr : enemyManager.GetEnemies()) {
+        Enemy* enemy = enemyPtr.get();
+        const float oX = enemy->GetX() - camera.GetX();
+        const float oY = enemy->GetY();
+        const int oW = enemy->GetWidth();
+        const int oH = enemy->GetHeight();
+        if (oX + oW + 90 < 0 || oX - 90 > 1280) continue;
 
-        SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
-        int eDir = enemy->GetDirection();
-        for (int f = 0; f < 10; ++f) {
-            int sliceW = 15 + (f * 12);
-            int sliceX = (eDir == 1) ? (int)oX + oW + (f * 25) : (int)oX - (f * 25) - sliceW;
-            int sliceY = (int)oY + (oH / 2) - (sliceW / 2);
-            SDL_Rect fovSlice = { sliceX, sliceY, sliceW, sliceW };
-            
-            Uint8 fovAlpha = (Uint8)(enemy->GetIsAggroed() ? (24 - f * 2) : (12 - f * 1.2));
-            if (enemy->GetIsAggroed()) SDL_SetRenderDrawColor(renderer, 231, 76, 60, fovAlpha);
-            else SDL_SetRenderDrawColor(renderer, 230, 126, 34, fovAlpha);
-            SDL_RenderFillRect(renderer, &fovSlice);
+        const int facing = enemy->GetDirection();
+        const EnemyAttackPhase phase = enemy->GetAttackPhase();
+        const float progress = enemy->GetAttackProgress();
+        const bool winding = phase == EnemyAttackPhase::WINDUP;
+        const bool striking = phase == EnemyAttackPhase::ACTIVE;
+        const bool recovering = phase == EnemyAttackPhase::RECOVERY;
+        const float eased = progress * progress * (3.0f - 2.0f * progress);
+
+        const float crouch = winding ? 5.0f * eased
+            : (striking ? 2.0f : (recovering ? 3.0f * (1.0f - eased) : 0.0f));
+        const float headShift = winding ? -facing * 6.0f * eased
+            : (striking ? facing * 9.0f * (1.0f - progress * 0.35f)
+               : (recovering ? facing * 4.0f * (1.0f - eased) : 0.0f));
+        const float bodyShift = striking ? facing * 3.0f : 0.0f;
+        const int x = static_cast<int>(oX + bodyShift);
+        const int y = static_cast<int>(oY);
+        const int down = static_cast<int>(crouch);
+        const int feetY = y + oH;
+
+        // Legs brace during attacks instead of continuing to scuttle.
+        SDL_SetRenderDrawColor(renderer, 25, 25, 32, 255);
+        for (int leg = 0; leg < 3; ++leg) {
+            const int attachX = x + 12 + leg * (oW - 24) / 2;
+            const int motion = phase == EnemyAttackPhase::READY
+                ? static_cast<int>(std::sin(shrineGlowTimer * 6.0f + leg * 2.1f) * 4.0f)
+                : 0;
+            const int footX = attachX + (leg == 0 ? -7 : (leg == 2 ? 7 : 0)) + motion;
+            const int hipY = y + oH - 15 + down;
+            SDL_RenderDrawLine(renderer, attachX, hipY, footX, feetY - 1);
+            SDL_RenderDrawLine(renderer, attachX + 2, hipY, footX + 2, feetY - 1);
         }
-        // TYPO FIXED HERE
-        SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_NONE);
 
-        SDL_SetRenderDrawColor(renderer, 24, 25, 30, 255); 
-        int scuttleCycle = (int)(sin(shrineGlowTimer * 6.0f) * 8.0f);
-        SDL_Rect legFront = { (int)oX + 10, (int)oY + oH - 6, 4, 10 + scuttleCycle };
-        SDL_Rect legMid   = { (int)oX + 28, (int)oY + oH - 6, 4, 10 - scuttleCycle };
-        SDL_Rect legBack  = { (int)oX + 46, (int)oY + oH - 6, 4, 10 + scuttleCycle };
-        SDL_RenderFillRect(renderer, &legFront); SDL_RenderFillRect(renderer, &legMid); SDL_RenderFillRect(renderer, &legBack);
+        SDL_Rect body = {x + 6, y + 12 + down, oW - 12, oH - 18 - down};
+        SDL_Rect dome = {x + 12, y + 4 + down, oW - 24, 8};
+        SDL_SetRenderDrawColor(renderer, 53, 59, 72, 255);
+        SDL_RenderFillRect(renderer, &body);
+        SDL_RenderFillRect(renderer, &dome);
+        SDL_Rect ridge = {x + oW / 2 - 2, y + 5 + down, 4, oH - 18 - down};
+        SDL_SetRenderDrawColor(renderer, 42, 45, 57, 255);
+        SDL_RenderFillRect(renderer, &ridge);
+        SDL_Rect shellEdge = {x + 10, y + 13 + down, oW - 20, 3};
+        SDL_SetRenderDrawColor(renderer, 70, 72, 87, 255);
+        SDL_RenderFillRect(renderer, &shellEdge);
 
-        SDL_Rect coreBody  = { (int)oX + 6,  (int)oY + 12, oW - 12, oH - 18 }; 
-        SDL_Rect upperDome = { (int)oX + 12, (int)oY + 4,  oW - 24, 8 };       
-        SDL_SetRenderDrawColor(renderer, 53, 59, 72, 255); 
-        SDL_RenderFillRect(renderer, &coreBody); SDL_RenderFillRect(renderer, &upperDome);
+        const int headCenterX = static_cast<int>(
+            oX + oW / 2.0f + facing * 8.0f + headShift);
+        SDL_Rect head = {headCenterX - 14, y + 17 + down, 28, 20};
+        SDL_SetRenderDrawColor(renderer, 46, 51, 63, 255);
+        SDL_RenderFillRect(renderer, &head);
+        SDL_Rect eyeA = {head.x + 6, head.y + 5, 5, 6};
+        SDL_Rect eyeB = {head.x + 17, head.y + 5, 5, 6};
+        SDL_SetRenderDrawColor(renderer,
+            243, static_cast<Uint8>(winding ? 174 + 45 * progress : 156),
+            static_cast<Uint8>(winding ? 45 + 30 * progress : 30), 255);
+        SDL_RenderFillRect(renderer, &eyeA);
+        SDL_RenderFillRect(renderer, &eyeB);
 
-        SDL_Rect scaleRidge = { (int)oX + 28, (int)oY + 4, 4, oH - 10 };
-        SDL_SetRenderDrawColor(renderer, 44, 47, 57, 255); SDL_RenderFillRect(renderer, &scaleRidge);
+        const int mouthX = facing == 1 ? head.x + head.w : head.x;
+        const int mouthY = head.y + 12;
+        const int opening = winding ? 4 + static_cast<int>(8 * eased)
+            : (striking ? 2 : (recovering ? 3 : 4));
+        const int reach = striking ? 19 : 10;
+        SDL_SetRenderDrawColor(renderer, 151, 145, 159, 255);
+        for (int side : {-1, 1}) {
+            const int jointX = mouthX + facing * 6;
+            const int jointY = mouthY + side * opening;
+            const int tipX = mouthX + facing * reach;
+            const int tipY = mouthY + side * (striking ? 1 : opening / 2);
+            for (int thickness = 0; thickness < 2; ++thickness) {
+                SDL_RenderDrawLine(renderer, mouthX, mouthY + side * 4 + thickness,
+                                   jointX, jointY + thickness);
+                SDL_RenderDrawLine(renderer, jointX, jointY + thickness,
+                                   tipX, tipY + thickness);
+            }
+        }
 
-        SDL_Rect bugHead = { (int)oX + 16, (int)oY + 14, 28, 20 };
-        SDL_SetRenderDrawColor(renderer, 47, 54, 64, 255); SDL_RenderFillRect(renderer, &bugHead);
+        // One restrained glint near the end of anticipation.
+        if (winding && progress > 0.55f) {
+            const float intensity = (progress - 0.55f) / 0.45f;
+            const int glintX = mouthX + facing * 9;
+            const int radius = 2 + static_cast<int>(intensity * 3.0f);
+            SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+            SDL_SetRenderDrawColor(renderer, 255, 197, 87,
+                static_cast<Uint8>(100 + intensity * 150));
+            SDL_RenderDrawLine(renderer, glintX - radius, mouthY,
+                               glintX + radius, mouthY);
+            SDL_RenderDrawLine(renderer, glintX, mouthY - radius,
+                               glintX, mouthY + radius);
+            SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_NONE);
+        }
 
-        SDL_Rect eyeL = { (int)oX + 22, (int)oY + 20, 6, 8 };
-        SDL_Rect eyeR = { (int)oX + 32, (int)oY + 20, 6, 8 };
-        SDL_SetRenderDrawColor(renderer, 243, 156, 18, 255); SDL_RenderFillRect(renderer, &eyeL); SDL_RenderFillRect(renderer, &eyeR);
+        // The crescent stays inside the real active strike rectangle.
+        if (striking) {
+            const SDL_Rect hit = enemy->GetAttackHitbox();
+            const float left = hit.x - camera.GetX();
+            SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+            for (int trail = 2; trail >= 0; --trail) {
+                const Uint8 alpha = static_cast<Uint8>(
+                    (220.0f - trail * 55.0f) * (1.0f - progress * 0.6f));
+                SDL_SetRenderDrawColor(renderer, 255,
+                    static_cast<Uint8>(trail == 0 ? 235 : 178),
+                    static_cast<Uint8>(trail == 0 ? 198 : 105), alpha);
+                int previousX = 0, previousY = 0;
+                for (int segment = 0; segment <= 18; ++segment) {
+                    const float angle = -1.1f + segment * (2.2f / 18.0f);
+                    const float fraction = facing == 1
+                        ? 0.20f + 0.76f * std::cos(angle) - trail * 0.055f
+                        : 0.80f - 0.76f * std::cos(angle) + trail * 0.055f;
+                    const int arcX = static_cast<int>(left + hit.w * fraction);
+                    const int arcY = static_cast<int>(
+                        hit.y + hit.h * 0.5f + std::sin(angle) * hit.h * 0.48f);
+                    if (segment > 0) {
+                        SDL_RenderDrawLine(renderer, previousX, previousY, arcX, arcY);
+                        if (trail == 0) {
+                            SDL_RenderDrawLine(renderer, previousX - facing, previousY,
+                                               arcX - facing, arcY);
+                        }
+                    }
+                    previousX = arcX;
+                    previousY = arcY;
+                }
+            }
+            SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_NONE);
+        }
 
-        if (enemy->GetIsMonsterAttacking()) {
-            int mSlashX = (eDir == 1) ? (int)oX + oW : (int)oX - 40;
-            SDL_Rect mandibleStrike = { mSlashX, (int)oY + 10, 40, 30 };
-            SDL_SetRenderDrawColor(renderer, 236, 240, 241, 240);
-            SDL_RenderFillRect(renderer, &mandibleStrike);
+        if (enemy->GetHitFlashTimer() > 0.0f) {
+            SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_ADD);
+            const Uint8 flashAlpha = static_cast<Uint8>(
+                175.0f * enemy->GetHitFlashTimer() / 0.10f);
+            SDL_SetRenderDrawColor(renderer, 235, 208, 163, flashAlpha);
+            SDL_RenderFillRect(renderer, &body);
+            SDL_RenderFillRect(renderer, &dome);
+            SDL_RenderFillRect(renderer, &head);
+            SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_NONE);
         }
 
         if (enemy->GetCurrentHP() < 3) {
-            SDL_Rect hpBg = { (int)oX + 4, (int)oY - 14, oW - 8, 6 };
-            SDL_Rect hpFg = { (int)oX + 4, (int)oY - 14, (int)((oW - 8) * ((float)enemy->GetCurrentHP() / 3.0f)), 6 };
-            SDL_SetRenderDrawColor(renderer, 44, 53, 64, 255); SDL_RenderFillRect(renderer, &hpBg);
-            SDL_SetRenderDrawColor(renderer, 192, 57, 43, 255); SDL_RenderFillRect(renderer, &hpFg);
+            SDL_Rect back = {x + 4, y - 14, oW - 8, 5};
+            SDL_Rect fill = {x + 4, y - 14,
+                (oW - 8) * enemy->GetCurrentHP() / 3, 5};
+            SDL_SetRenderDrawColor(renderer, 44, 45, 56, 255);
+            SDL_RenderFillRect(renderer, &back);
+            SDL_SetRenderDrawColor(renderer, 184, 82, 89, 255);
+            SDL_RenderFillRect(renderer, &fill);
         }
     }
 
     for (auto& p : particles) { float origPX = p.x; p.x -= camera.GetX(); p.Render(renderer); p.x = origPX; }
 
-    // Soft contact shadow, drawn behind the player.
-    if (player.isGrounded) {
-        const int footX = static_cast<int>(
-            player.x - camera.GetX() + Player::SIZE / 2
-        );
-        const int footY = static_cast<int>(player.y + Player::SIZE);
-
-        SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
-        for (int layer = 0; layer < 4; ++layer) {
-            SDL_Rect shadow = {
-                footX - 25 + layer * 4,
-                footY - 1 + layer,
-                50 - layer * 8,
-                6 - layer
-            };
-            SDL_SetRenderDrawColor(renderer, 9, 7, 17, 20);
-            SDL_RenderFillRect(renderer, &shadow);
-        }
-        SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_NONE);
-    }
-
     float plX = player.x - camera.GetX(), plY = player.y;
-    bool isMoving = player.moveLeft || player.moveRight;
+    bool isMoving = (player.moveLeft || player.moveRight) && player.isGrounded &&
+        player.currentState == PlayerState::IDLE;
     int frame = isMoving
         ? static_cast<int>((SDL_GetTicks() / 100) % 6)
         : 0;
@@ -458,6 +520,33 @@ void Engine::Render() {
         80
     };
 
+    // PLAYER_FOOT_ANCHOR_V1: align opaque feet, not the transparent canvas.
+    const Texture* footTexture = nullptr;
+    if (isMoving && playerWalkTextures[frame].IsLoaded()) {
+        footTexture = &playerWalkTextures[frame];
+    } else if (playerIdleTexture.IsLoaded()) {
+        footTexture = &playerIdleTexture;
+    }
+    if (footTexture && footTexture->GetHeight() > 0) {
+        auto cached = playerFootRows.find(footTexture);
+        if (cached == playerFootRows.end()) {
+            const SDL_Rect full = {
+                0, 0, footTexture->GetWidth(), footTexture->GetHeight()
+            };
+            const SDL_Rect visible = footTexture->GetVisibleBounds(full);
+            cached = playerFootRows.emplace(footTexture, visible.y + visible.h).first;
+        }
+        const float visibleBottom = static_cast<float>(cached->second) *
+            playerSprite.h / footTexture->GetHeight();
+        playerSprite.y = static_cast<int>(std::round(
+            plY + Player::SIZE - visibleBottom));
+    }
+
+
+    const bool playerVisible = frontend.mode != FrontendMode::PLAYING ||
+        shrineState.menuOpen || playerHurtTimer <= 0.0f || polish.playerFlash > 0.0f ||
+        (static_cast<int>(playerHurtTimer * 18.0f) % 2 == 0);
+    if (playerVisible) {
     if (isMoving && playerWalkTextures[frame].IsLoaded()) {
         playerWalkTextures[frame].Render(
             renderer, playerSprite, nullptr, player.facingDirection != 1
@@ -497,6 +586,19 @@ void Engine::Render() {
         SDL_RenderFillRect(renderer, &pEyeL);
         SDL_RenderFillRect(renderer, &pEyeR);
     }
+        if (polish.playerFlash > 0.0f) {
+            const Uint8 alpha=static_cast<Uint8>(
+                180.0f*polish.playerFlash/0.12f);
+            const SDL_Color tint={255,171,145,alpha};
+            if (isMoving && playerWalkTextures[frame].IsLoaded()) {
+                playerWalkTextures[frame].RenderEffect(renderer,playerSprite,nullptr,
+                    player.facingDirection!=1,tint,true);
+            } else if (playerIdleTexture.IsLoaded()) {
+                playerIdleTexture.RenderEffect(renderer,playerSprite,nullptr,
+                    player.facingDirection!=1,tint,true);
+            }
+        }
+    }
 // Sweeping Weapon Crescent
 if (player.isAttackActive) {
 int aX = (int)((float)player.attackHitbox.x - camera.GetX());
@@ -521,53 +623,18 @@ SDL_SetRenderDrawColor(renderer, 236, 240, 241, 255); SDL_RenderFillRect(rendere
 SDL_SetRenderDrawColor(renderer, 14, 15, 22, 255); SDL_RenderFillRect(renderer, &t1); SDL_RenderFillRect(renderer, &t2); SDL_RenderFillRect(renderer, &t3); SDL_RenderFillRect(renderer, &t4);
 }
 
-    // Floor depth shading; do not darken the sky/background.
-    SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
-    for (const SDL_Rect& platform : room.platforms) {
-        if (platform.w <= platform.h) continue;
-
-        const int screenX =
-            static_cast<int>(platform.x - camera.GetX());
-        const int depth = platform.h > 74 ? platform.h : 74;
-
-        for (int y = 20; y < depth; y += 4) {
-            const float fade =
-                static_cast<float>(y - 20) / static_cast<float>(depth - 20);
-            const int remaining = depth - y;
-            SDL_Rect shade = {
-                screenX, platform.y + y, platform.w,
-                remaining < 4 ? remaining : 4
-            };
-            SDL_SetRenderDrawColor(
-                renderer, 13, 9, 25,
-                static_cast<Uint8>(fade * 65.0f)
-            );
-            SDL_RenderFillRect(renderer, &shade);
-        }
-    }
-    SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_NONE);
-
-    // Animated lantern light over the world, but below the HUD.
-    if (!room.outdoors) {
-    for (int i = 0; i < 15; ++i) {
-        const int lampX =
-            i * 240 - static_cast<int>(parallaxOffsetX) + 58;
-        const int lampY = 180 + (i % 2) * 60 + 13;
-
-        if (lampX < -180 || lampX > 1460) continue;
-
-        const float phase = shrineGlowTimer + i * 1.73f;
-        const float flicker =
-            0.84f +
-            0.10f * std::sin(phase * 2.1f) +
-            0.06f * std::sin(phase * 5.7f);
-
-        drawGlow(lampX, lampY, 155, 255, 139, 54, flicker);
-        drawGlow(lampX, lampY, 38, 255, 190, 94, flicker * 0.8f);
-    }
-    }
-
-    SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_NONE);
+    RenderWorldLighting();
 
 this->RenderHUD();
 }
+
+
+
+
+
+
+
+
+
+
+

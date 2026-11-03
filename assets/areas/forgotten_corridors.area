@@ -1,14 +1,26 @@
+# LEVEL_DESIGN_V1
 name FORGOTTEN CORRIDORS
-width 2400
+width 3600
 background 34 31 46
-platform 0 620 2400 100
-platform 500 480 300 25
-platform 1200 480 350 25
-# enemy x y width height patrolRange red green blue
-enemy 600 560 60 60 160 220 50 50
-enemy 1400 420 60 60 -200 220 50 50
-# exit x y width height targetRoom spawnX spawnY
+# Entry and first combat lane.
+solid 0 620 1050 100
+# A forgiving lower route beneath the ruined crossing.
+solid 1050 660 1000 100
+# Second encounter lane and safe exit.
+solid 2050 620 1550 100
+# Broad one-way ledges: main crossing and optional overlook.
+platform 980 520 260 25
+platform 1340 430 260 25
+platform 1720 520 270 25
+platform 1360 320 220 25
+# Three separate crawlers provide enough Ash for the first upgrade.
+enemy 620 560 60 60 160 220 50 50
+enemy 2330 560 60 60 120 220 50 50
+enemy 2880 560 60 60 140 220 50 50
+prop arch 120 267 209 353
+prop banner 480 110 70 291
+prop window 1435 62 75 240
+prop rubble 1840 562 140 98
+prop arch 3160 267 209 353
 exit 10 520 40 100 0 1100 556
-exit 2350 520 40 100 2 100 556
-# Upper branch: jump onto the second raised platform.
-# Opening route is linear: no raised-platform exit.
+exit 3550 520 40 100 2 100 556

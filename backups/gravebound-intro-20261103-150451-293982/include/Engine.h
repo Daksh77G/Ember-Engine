@@ -1,0 +1,149 @@
+#ifndef ENGINE_H
+#define ENGINE_H
+
+#include <SDL2/SDL.h>
+#include <chrono>
+#include <string>
+#include <vector>
+
+#include "Player.h"
+#include "Particle.h"
+#include "Room.h"
+#include "EnemyManager.h"
+#include "Camera.h"
+#include "InputManager.h"
+#include "Texture.h"
+#include "ShrineState.h"
+#include "Progression.h"
+#include "FrontendState.h"
+#include "SaveStore.h"
+#include "LightingSystem.h"
+#include "PolishState.h"
+#include <map>
+#include <set>
+#include <unordered_set>
+
+struct Door {
+    SDL_Rect hitbox;
+    int targetRoom;
+    float spawnPlayerX;
+    float spawnPlayerY;
+};
+
+class Engine {
+private:
+    bool isRunning;
+    SDL_Window* window;
+    SDL_Renderer* renderer;
+
+    const int TARGET_FPS = 60;
+    const std::chrono::milliseconds FRAME_DELAY{1000 / TARGET_FPS};
+
+    int windowWidth;
+    int windowHeight;
+    std::string windowTitle;
+
+    Player player;
+    Camera camera;
+    InputManager inputManager;
+    Texture playerIdleTexture;
+    Texture playerWalkTextures[6];
+    std::map<const Texture*, int> playerFootRows;
+    Texture stoneTilesTexture;
+    Texture platformPiecesTexture;
+    Texture architectureTexture;
+    LightingSystem lighting;
+    mutable std::map<std::string, SDL_Rect> propVisibleCache;
+
+
+    int currentRoom;
+    int prisonDoorHP;
+    bool isPrisonDoorBroken;
+    bool hasHitDoorThisSwing;
+    SDL_Rect prisonDoorRect;
+    SDL_Rect shrineHitbox;
+    bool isShrineActivated;
+    ShrineState shrineState;
+    Progression progression;
+    FrontendState frontend;
+    PolishState polish;
+    std::set<int> discoveredAreas;
+    std::unordered_set<Enemy*> hitEnemiesThisSwing;
+    float playerHurtTimer = 0.0f;
+    bool graveyardSignOpen = false;
+    bool graveyardArenaTriggered = false;
+    bool graveyardArenaFocusActive = false;
+    float shrineGlowTimer;
+    float areaTitleCardTimer;
+    const char* currentAreaName;
+
+    Room room;
+    std::vector<Door> doors;
+    EnemyManager enemyManager;
+    std::vector<Particle> particles;
+
+    void LoadConfiguration();
+    void Initialize();
+    void ProcessInput();
+    void Update(double deltaTime);
+    void Render();
+    void RenderHUD();
+    void Clean();
+    void LoadRoom(int roomID);
+    bool UpdateShrineRest(double deltaTime);
+    void RespawnAtCheckpoint();
+    void TryOpenShrineMenu();
+    void HandleShrineMenuKey(SDL_Keycode key);
+    void RenderShrineMenu();
+    void AwardAsh(int amount);
+    void ResetGraveyardArena();
+    void UpdateGraveyardArena();
+    void RenderGraveyardArenaMarker();
+    bool CanReadGraveyardSign() const;
+    bool HandleGraveyardSignEvent(const SDL_Event& event);
+    void RenderGraveyardSignWorld();
+    void RenderGraveyardBackdrop();
+    void RenderGraveyardGround();
+    void RenderGraveyardSignUI();
+    void UpdatePolish(double deltaTime, bool active);
+    void ResetPolish();
+    void NotifyPlayerHit();
+    void ShowActionFeedback(const std::string& message, bool stamina = false, bool soul = false);
+    bool ResolvePlayerPlatforms(float previousX, float previousY);
+    void RenderRoomDecor();
+    SDL_Rect GetPropSource(const std::string& kind) const;
+    SDL_Rect GetGroundedPropBounds(const AreaProp& prop) const;
+    void RenderWorldContactShadows();
+    void RenderShrineWorld();
+    void RenderWorldLighting();
+    bool UpdateFrontend(double deltaTime);
+    bool HandleFrontendEvent(const SDL_Event& event);
+    bool ShouldRenderTitle() const;
+    void RenderTitleScreen();
+    void RenderFrontendOverlay();
+    void RefreshContinue();
+    bool FindValidSave(SaveData& data, bool& recovered);
+    bool ValidateSaveWorld(const SaveData& data);
+    bool StartSession(const SaveData& data);
+    bool SaveGame();
+    void OpenPauseMenu();
+    void BeginQuit();
+
+public:
+    Engine();
+    void Run();
+    void Stop();
+};
+
+#endif
+
+
+
+
+
+
+
+
+
+
+

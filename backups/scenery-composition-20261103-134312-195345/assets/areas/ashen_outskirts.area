@@ -1,0 +1,25 @@
+# LEVEL_DESIGN_V1
+name ASHEN OUTSKIRTS
+width 3200
+outdoors 1
+background 48 65 83
+solid 0 620 800 100
+solid 800 660 500 100
+# Rest terrace: shrine stays exactly where existing saves expect it.
+solid 1300 620 700 100
+solid 2000 660 600 100
+solid 2600 620 600 100
+platform 700 520 230 25
+platform 1030 430 240 25
+platform 1900 520 230 25
+platform 2250 430 230 25
+platform 2540 520 230 25
+enemy 500 560 60 60 140 135 153 114
+enemy 2800 560 60 60 150 135 153 114
+shrine 1700 520 40 100
+prop rubble 900 534 180 126
+prop pillar 1450 36 88 584
+prop banner 1500 125 70 291
+prop arch 2770 32 348 588
+# End of the current chapter route; boss gate comes later.
+exit 10 520 40 100 3 2600 556

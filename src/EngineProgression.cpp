@@ -70,6 +70,9 @@ void Engine::RenderShrineMenu() {
         label(shrineState.message, 310, 470, 12);
     }
     label("W/S SELECT   ENTER CONFIRM   ESC CLOSE", 310, 555, 9);
-    label("SESSION PROGRESS - NOT YET SAVED TO DISK", 310, 585, 9);
+    label("PROGRESS SAVES AT REST AND ON EXIT", 310, 585, 9);
     SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_NONE);
 }
+
+
+

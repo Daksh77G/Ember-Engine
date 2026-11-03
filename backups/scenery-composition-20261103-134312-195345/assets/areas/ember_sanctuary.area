@@ -1,0 +1,18 @@
+# LEVEL_DESIGN_V1
+name SACRED EMBER SHRINE
+width 1800
+background 39 33 48
+solid 0 620 1800 100
+# Quiet exploration ledges; no enemies in the sanctuary.
+platform 200 480 250 25
+platform 500 360 250 25
+platform 800 240 300 25
+# Keep this shrine and its floor stable for existing saves.
+shrine 1050 520 40 100
+prop arch 896 32 348 588
+prop window 1007 130 126 403
+prop statue 1410 299 138 321
+prop banner 330 95 70 291
+prop lantern 780 160 63 183
+exit 10 520 40 100 1 3400 556
+exit 1750 520 40 100 3 100 556

@@ -2,6 +2,7 @@
 #include "Font.h"
 #include <cmath>
 #include <string>
+#include <algorithm>
 
 void DrawPixelString(SDL_Renderer* ren, const char* text, int x, int y, int size);
 
@@ -12,19 +13,7 @@ void Engine::RenderHUD() {
             static_cast<int>(shrineHitbox.x - camera.GetX());
         const int sY = shrineHitbox.y;
 
-        SDL_Rect altarBase = {sX - 10, sY + 40, 60, 60};
-        SDL_SetRenderDrawColor(renderer, 62, 51, 77, 255);
-        SDL_RenderFillRect(renderer, &altarBase);
-
-        SDL_Rect altarTrim = {sX - 14, sY + 40, 68, 6};
-        SDL_SetRenderDrawColor(renderer, 111, 87, 130, 255);
-        SDL_RenderFillRect(renderer, &altarTrim);
-
-        SDL_Rect flameCore = {sX + 7, sY + 9, 26, 31};
-        const Uint8 green =
-            static_cast<Uint8>(165 + std::sin(shrineGlowTimer) * 25);
-        SDL_SetRenderDrawColor(renderer, 255, green, 61, 255);
-        SDL_RenderFillRect(renderer, &flameCore);
+        // The altar and flame are now rendered in the lit world pass.
 
         const float distanceX = std::abs(
             player.x + Player::SIZE / 2.0f -
@@ -57,9 +46,7 @@ void Engine::RenderHUD() {
         }
     }
 
-    if (currentRoom == 1) {
-        DrawPixelString(renderer, "E TO SLASH INFECTED CRAWLERS", 440, 650, 10);
-    }
+    // Corridor navigation is communicated by the layout, not a floor overlay.
 
     // =================================================================
     // FIXED CHRONO SYNCHRONIZED TITLE FADING OVERLAYS
@@ -83,21 +70,66 @@ void Engine::RenderHUD() {
         SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_NONE);
     }
 
-    // 3. HUD METERS
-    SDL_Rect sOrb = { 25, 25, 50, 50 }, sFill = { 25, 25 + (int)(50 * (1.0f - (player.soulEnergy / Player::MAX_SOUL))), 50, (int)(50 * (player.soulEnergy / Player::MAX_SOUL)) };
-    SDL_SetRenderDrawColor(renderer, 35, 36, 42, 255); SDL_RenderFillRect(renderer, &sOrb);
-    SDL_SetRenderDrawColor(renderer, 236, 240, 241, 255); SDL_RenderFillRect(renderer, &sFill);
+    // POLISH_A: maximum capacity stays visible after taking damage.
+    SDL_Rect soulBack={25,25,50,50};
+    const float soulRatio=std::clamp(player.soulEnergy/Player::MAX_SOUL,0.0f,1.0f);
+    const int soulHeight=static_cast<int>(50*soulRatio);
+    SDL_Rect soulFill={25,75-soulHeight,50,soulHeight};
+    SDL_SetRenderDrawColor(renderer,35,36,47,255);
+    SDL_RenderFillRect(renderer,&soulBack);
+    SDL_SetRenderDrawColor(renderer,205,205,235,255);
+    SDL_RenderFillRect(renderer,&soulFill);
+    SDL_SetRenderDrawColor(renderer,polish.soulPulse>0.0f?240:105,
+        polish.soulPulse>0.0f?105:95,polish.soulPulse>0.0f?105:134,255);
+    SDL_RenderDrawRect(renderer,&soulBack);
+    DrawPixelString(renderer,"SOUL",25,83,6);
 
-    for (int m = 0; m < player.health; ++m) {
-        int mX = 95 + (m * 26), mY = 32;
-        SDL_Rect sB = { mX, mY, 18, 22 }, nL = { mX + 3, mY + 6, 4, 6 }, nR = { mX + 11, mY + 6, 4, 6 };
-        SDL_SetRenderDrawColor(renderer, 236, 240, 241, 255); SDL_RenderFillRect(renderer, &sB);
-        SDL_SetRenderDrawColor(renderer, 14, 15, 22, 255); SDL_RenderFillRect(renderer, &nL); SDL_RenderFillRect(renderer, &nR);
+    for(int m=0;m<player.maxHealth;++m) {
+        const int x=95+m*26, y=32;
+        SDL_Rect pip={x,y,18,22};
+        if(m<player.health) {
+            SDL_SetRenderDrawColor(renderer,236,240,241,255);
+            SDL_RenderFillRect(renderer,&pip);
+            SDL_Rect eyeA={x+3,y+6,4,6},eyeB={x+11,y+6,4,6};
+            SDL_SetRenderDrawColor(renderer,14,15,22,255);
+            SDL_RenderFillRect(renderer,&eyeA);
+            SDL_RenderFillRect(renderer,&eyeB);
+        } else {
+            SDL_SetRenderDrawColor(renderer,45,38,54,255);
+            SDL_RenderFillRect(renderer,&pip);
+            SDL_SetRenderDrawColor(renderer,99,78,109,255);
+            SDL_RenderDrawRect(renderer,&pip);
+        }
     }
-
-    SDL_Rect stB = { 25, 85, 200, 10 }, stF = { 25, 85, (int)(200 * (player.stamina / Player::MAX_STAMINA)), 10 };
-    SDL_SetRenderDrawColor(renderer, 44, 62, 80, 255); SDL_RenderFillRect(renderer, &stB);
-    SDL_SetRenderDrawColor(renderer, 46, 204, 113, 255); SDL_RenderFillRect(renderer, &stF);
+    const std::string healthText="HEALTH "+std::to_string(player.health)+
+        " / "+std::to_string(player.maxHealth);
+    DrawPixelString(renderer,healthText.c_str(),95,64,6);
+    DrawPixelString(renderer,"STAMINA",95,85,6);
+    SDL_Rect staminaBack={95,102,200,10};
+    SDL_Rect staminaFill={95,102,
+        static_cast<int>(200*std::clamp(player.stamina/Player::MAX_STAMINA,0.0f,1.0f)),10};
+    SDL_SetRenderDrawColor(renderer,43,43,56,255);
+    SDL_RenderFillRect(renderer,&staminaBack);
+    if(polish.staminaPulse>0.0f) SDL_SetRenderDrawColor(renderer,234,111,87,255);
+    else SDL_SetRenderDrawColor(renderer,58,195,120,255);
+    SDL_RenderFillRect(renderer,&staminaFill);
+    SDL_SetRenderDrawColor(renderer,polish.staminaPulse>0.0f?240:78,
+        polish.staminaPulse>0.0f?105:81,polish.staminaPulse>0.0f?87:99,255);
+    SDL_RenderDrawRect(renderer,&staminaBack);
+    if(polish.playerFlash>0.0f) {
+        SDL_Rect damageOutline={89,26,player.maxHealth*26+7,34};
+        SDL_SetRenderDrawColor(renderer,221,112,101,255);
+        SDL_RenderDrawRect(renderer,&damageOutline);
+    }
+    if(polish.messageTimer>0.0f && !shrineState.menuOpen &&
+       frontend.mode==FrontendMode::PLAYING) {
+        SDL_SetRenderDrawBlendMode(renderer,SDL_BLENDMODE_BLEND);
+        SDL_Rect messageBack={20,128,480,32};
+        SDL_SetRenderDrawColor(renderer,11,9,20,210);
+        SDL_RenderFillRect(renderer,&messageBack);
+        SDL_SetRenderDrawBlendMode(renderer,SDL_BLENDMODE_NONE);
+        DrawPixelString(renderer,polish.message.c_str(),30,138,9);
+    }
 
     const std::string ashText = "ASH " + std::to_string(progression.ash);
     DrawPixelString(renderer, ashText.c_str(), 1030, 35, 12);
@@ -107,7 +139,19 @@ void Engine::RenderHUD() {
         DrawPixelString(renderer, rewardText.c_str(), 1030, 68, 9);
     }
     RenderShrineMenu();
+    RenderGraveboundIntroUI();
+    RenderGraveyardSignUI();
+    RenderFrontendOverlay();
     SDL_RenderPresent(renderer);
 }
+
+
+
+
+
+
+
+
+
 
 

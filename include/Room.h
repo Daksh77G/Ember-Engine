@@ -15,6 +15,10 @@ struct AreaEnemy {
     float range;
     SDL_Color color;
 };
+struct AreaProp {
+    std::string kind;
+    SDL_Rect bounds;
+};
 class Room {
 public:
     int id = -1;
@@ -22,6 +26,8 @@ public:
     int width = 1280;
     SDL_Color background = {34, 31, 46, 255};
     std::vector<SDL_Rect> platforms;
+    std::vector<SDL_Rect> solids;
+    std::vector<AreaProp> props;
     std::vector<AreaExit> exits;
     std::vector<AreaEnemy> enemySpawns;
     bool outdoors = false;
@@ -31,3 +37,6 @@ public:
     bool Load(int roomID, bool prisonDoorBroken);
 };
 #endif
+
+
+

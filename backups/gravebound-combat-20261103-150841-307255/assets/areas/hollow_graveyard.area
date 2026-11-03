@@ -1,0 +1,18 @@
+# GRAVEYARD_SECTION_1
+name THE HOLLOW GRAVEYARD
+width 2800
+outdoors 1
+background 34 38 48
+solid 0 620 2800 100
+# Placeholder gateway and scenery; dedicated graveyard art comes later.
+prop arch 300 267 209 353
+prop lantern 200 340 42 122
+prop rubble 920 522 140 98
+prop pillar 2300 235 58 385
+# Return to the outskirts, clear of its new forward exit.
+exit 10 520 40 100 4 3000 556
+
+# Graveyard scenery lighting
+prop lantern 860 340 42 122
+prop lantern 1680 330 42 122
+prop lantern 2440 350 42 122

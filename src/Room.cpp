@@ -59,14 +59,15 @@ bool Room::Load(int roomID, bool prisonDoorBroken) {
             next.background = {static_cast<Uint8>(r), static_cast<Uint8>(g),
                                static_cast<Uint8>(b), 255};
         } else if (key == "platform" || key == "platform_intact" ||
-                   key == "platform_broken") {
+                   key == "platform_broken" || key == "solid") {
             SDL_Rect rect;
             if (!(row >> rect.x >> rect.y >> rect.w >> rect.h) ||
                 rect.w <= 0 || rect.h <= 0) return fail();
-            if (key == "platform" ||
+            if (key == "platform" || key == "solid" ||
                 (key == "platform_intact" && !prisonDoorBroken) ||
                 (key == "platform_broken" && prisonDoorBroken)) {
                 next.platforms.push_back(rect);
+                if (key == "solid" || rect.h >= 80) next.solids.push_back(rect);
             }
         } else if (key == "exit" || key == "exit_open") {
             AreaExit exit;
@@ -86,6 +87,16 @@ bool Room::Load(int roomID, bool prisonDoorBroken) {
             enemy.color = {static_cast<Uint8>(r), static_cast<Uint8>(g),
                            static_cast<Uint8>(b), 255};
             next.enemySpawns.push_back(enemy);
+        } else if (key == "prop") {
+            AreaProp prop;
+            if (!(row >> prop.kind >> prop.bounds.x >> prop.bounds.y
+                      >> prop.bounds.w >> prop.bounds.h) ||
+                prop.bounds.w <= 0 || prop.bounds.h <= 0) return fail();
+            if (prop.kind != "arch" && prop.kind != "window" &&
+                prop.kind != "pillar" && prop.kind != "statue" &&
+                prop.kind != "rubble" && prop.kind != "banner" &&
+                prop.kind != "lantern") return fail();
+            next.props.push_back(prop);
         } else if (key == "shrine") {
             if (!(row >> next.shrine.x >> next.shrine.y
                       >> next.shrine.w >> next.shrine.h) ||
@@ -99,3 +110,6 @@ bool Room::Load(int roomID, bool prisonDoorBroken) {
     *this = std::move(next);
     return true;
 }
+
+
+

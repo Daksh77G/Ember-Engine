@@ -15,6 +15,13 @@
 #include "Texture.h"
 #include "ShrineState.h"
 #include "Progression.h"
+#include "FrontendState.h"
+#include "SaveStore.h"
+#include "LightingSystem.h"
+#include "PolishState.h"
+#include "GraveboundCombat.h"
+#include <map>
+#include <set>
 #include <unordered_set>
 
 struct Door {
@@ -42,8 +49,12 @@ private:
     InputManager inputManager;
     Texture playerIdleTexture;
     Texture playerWalkTextures[6];
+    std::map<const Texture*, int> playerFootRows;
     Texture stoneTilesTexture;
     Texture platformPiecesTexture;
+    Texture architectureTexture;
+    LightingSystem lighting;
+    mutable std::map<std::string, SDL_Rect> propVisibleCache;
 
 
     int currentRoom;
@@ -55,8 +66,17 @@ private:
     bool isShrineActivated;
     ShrineState shrineState;
     Progression progression;
+    FrontendState frontend;
+    PolishState polish;
+    std::set<int> discoveredAreas;
     std::unordered_set<Enemy*> hitEnemiesThisSwing;
     float playerHurtTimer = 0.0f;
+    bool graveyardSignOpen = false;
+    bool graveyardArenaTriggered = false;
+    bool graveyardArenaFocusActive = false;
+    float graveyardIntroTime = -1.0f;
+    bool graveyardSkullAwake = false;
+    GraveboundCombatState graveboundCombat;
     float shrineGlowTimer;
     float areaTitleCardTimer;
     const char* currentAreaName;
@@ -80,6 +100,46 @@ private:
     void HandleShrineMenuKey(SDL_Keycode key);
     void RenderShrineMenu();
     void AwardAsh(int amount);
+    bool UpdateGraveboundCombat(double deltaTime);
+    float GetGraveboundVisualLift() const;
+    void RenderGraveboundCombatFX();
+    bool IsGraveyardIntroActive() const;
+    void BeginGraveyardIntro();
+    void AdvanceGraveyardIntro(double deltaTime);
+    void RenderGraveboundIntroWorld();
+    void RenderGraveboundIntroUI();
+    void ResetGraveyardArena();
+    void UpdateGraveyardArena();
+    void RenderGraveyardArenaMarker();
+    bool CanReadGraveyardSign() const;
+    bool HandleGraveyardSignEvent(const SDL_Event& event);
+    void RenderGraveyardSignWorld();
+    void RenderGraveyardBackdrop();
+    void RenderGraveyardGround();
+    void RenderGraveyardSignUI();
+    void UpdatePolish(double deltaTime, bool active);
+    void ResetPolish();
+    void NotifyPlayerHit();
+    void ShowActionFeedback(const std::string& message, bool stamina = false, bool soul = false);
+    bool ResolvePlayerPlatforms(float previousX, float previousY);
+    void RenderRoomDecor();
+    SDL_Rect GetPropSource(const std::string& kind) const;
+    SDL_Rect GetGroundedPropBounds(const AreaProp& prop) const;
+    void RenderWorldContactShadows();
+    void RenderShrineWorld();
+    void RenderWorldLighting();
+    bool UpdateFrontend(double deltaTime);
+    bool HandleFrontendEvent(const SDL_Event& event);
+    bool ShouldRenderTitle() const;
+    void RenderTitleScreen();
+    void RenderFrontendOverlay();
+    void RefreshContinue();
+    bool FindValidSave(SaveData& data, bool& recovered);
+    bool ValidateSaveWorld(const SaveData& data);
+    bool StartSession(const SaveData& data);
+    bool SaveGame();
+    void OpenPauseMenu();
+    void BeginQuit();
 
 public:
     Engine();
@@ -88,5 +148,14 @@ public:
 };
 
 #endif
+
+
+
+
+
+
+
+
+
 
 
