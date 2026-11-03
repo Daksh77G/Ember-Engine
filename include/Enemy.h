@@ -10,82 +10,151 @@ private:
     float speed;
     float startX, endX;
     int direction;
-    
-    // NEW COMBAT AI STATE MACHINE
+
+    // Physics
+    float velocityY;
+    bool isGrounded;
+    static constexpr float GRAVITY = 1200.0f;
+    static constexpr float MAX_FALL_SPEED = 900.0f;
+
+    // Combat AI
     bool isAggroed;
     float attackCooldownTimer;
     bool isMonsterAttacking;
     float monsterAttackAnimTimer;
 
+    void ApplyGravity(double deltaTime,
+                      const std::vector<SDL_Rect>& platforms) {
+        float previousY = y;
+
+        if (!isGrounded) {
+            velocityY += GRAVITY * (float)deltaTime;
+            if (velocityY > MAX_FALL_SPEED) {
+                velocityY = MAX_FALL_SPEED;
+            }
+
+            y += velocityY * (float)deltaTime;
+        }
+
+        isGrounded = false;
+
+        if (velocityY >= 0.0f) {
+            for (const SDL_Rect& platform : platforms) {
+                bool horizontalOverlap =
+                    x + width > platform.x &&
+                    x < platform.x + platform.w;
+
+                bool crossedPlatformTop =
+                    previousY + height <= platform.y &&
+                    y + height >= platform.y;
+
+                if (horizontalOverlap && crossedPlatformTop) {
+                    y = (float)(platform.y - height);
+                    velocityY = 0.0f;
+                    isGrounded = true;
+                    break;
+                }
+            }
+        }
+    }
+
 public:
-    Enemy(float startX, float startY, int w, int h, SDL_Color col, float travelRange)
-        : GameObject(startX, startY, w, h, col), speed(100.0f), startX(startX), 
-          endX(startX + travelRange), direction(travelRange > 0 ? 1 : -1),
-          isAggroed(false), attackCooldownTimer(0.0f), isMonsterAttacking(false), monsterAttackAnimTimer(0.0f) {
+    Enemy(float startX, float startY, int w, int h,
+          SDL_Color col, float travelRange)
+        : GameObject(startX, startY, w, h, col),
+          speed(100.0f),
+          startX(startX),
+          endX(startX + travelRange),
+          direction(travelRange > 0 ? 1 : -1),
+          velocityY(0.0f),
+          isGrounded(false),
+          isAggroed(false),
+          attackCooldownTimer(0.0f),
+          isMonsterAttacking(false),
+          monsterAttackAnimTimer(0.0f) {
+
         if (this->startX > this->endX) {
             float temp = this->startX;
             this->startX = this->endX;
             this->endX = temp;
         }
-        health = 3; // Enforce 3 HP max pool
+
+        health = 3;
     }
 
-    // AI logic and custom chase parameters
-    void UpdateWithAI(double deltaTime, const std::vector<SDL_Rect>& platforms, float playerX, float playerY, int playerWidth) {
-        if (attackCooldownTimer > 0.0f) attackCooldownTimer -= (float)deltaTime;
-        
-        // 1. DYNAMIC FOV SENSING: Compute horizontal gap between enemy mask and player torso
+    void UpdateWithAI(double deltaTime,
+                      const std::vector<SDL_Rect>& platforms,
+                      float playerX, float playerY,
+                      int playerWidth) {
+
+        float dt = (float)deltaTime;
+
+        // Always apply physics, even during attacks.
+        ApplyGravity(deltaTime, platforms);
+
+        if (attackCooldownTimer > 0.0f) {
+            attackCooldownTimer -= dt;
+        }
+
         float distanceX = playerX - x;
         float distanceY = std::abs(playerY - y);
-        
-        // Senses players standing up to 350px away facing their active pacing line
-        bool playerInSight = (direction == 1 && distanceX > 0 && distanceX < 350.0f) ||
-                             (direction == -1 && distanceX < 0 && distanceX > -350.0f);
-        
+
+        bool playerInSight =
+            (direction == 1 && distanceX > 0 && distanceX < 350.0f) ||
+            (direction == -1 && distanceX < 0 && distanceX > -350.0f);
+
         if (playerInSight && distanceY < 80.0f) {
             isAggroed = true;
         }
 
-        // 2. STATE MACHINE ROUTER PASS
         if (isMonsterAttacking) {
-            monsterAttackAnimTimer -= (float)deltaTime;
+            monsterAttackAnimTimer -= dt;
+
             if (monsterAttackAnimTimer <= 0.0f) {
                 isMonsterAttacking = false;
             }
-            return; // Halt translation movement while swinging mandibles
+
+            return;
         }
 
         if (isAggroed) {
-            // Chase Player Mode: Accelerate speed parameters toward targets
             direction = (distanceX > 0) ? 1 : -1;
-            x += direction * (speed * 1.8f) * (float)deltaTime;
+            x += direction * (speed * 1.8f) * dt;
 
-            // Trigger close-range weapon slash bounds
-            if (std::abs(distanceX) < 75.0f && distanceY < 50.0f && attackCooldownTimer <= 0.0f) {
+            if (std::abs(distanceX) < 75.0f &&
+                distanceY < 50.0f &&
+                attackCooldownTimer <= 0.0f) {
+
                 isMonsterAttacking = true;
-                monsterAttackAnimTimer = 0.2f; // Mandible swing window duration
-                attackCooldownTimer = 1.5f;     // Recovery padding cooldown loop
+                monsterAttackAnimTimer = 0.2f;
+                attackCooldownTimer = 1.5f;
             }
 
-            // De-aggro if the player flees exceptionally far away
-            if (std::abs(distanceX) > 550.0f) isAggroed = false;
-        } 
+            if (std::abs(distanceX) > 550.0f) {
+                isAggroed = false;
+            }
+        }
         else {
-            // Passive Patrol Route Mode
-            x += direction * speed * (float)deltaTime;
-            if (x < startX) { x = startX; direction = 1; }
-            if (x > endX) { x = endX; direction = -1; }
+            x += direction * speed * dt;
+
+            if (x < startX) {
+                x = startX;
+                direction = 1;
+            }
+
+            if (x > endX) {
+                x = endX;
+                direction = -1;
+            }
         }
     }
 
-    // Abstract base updates fallback forwarder pass
     virtual void Update(double deltaTime) override {}
 
-    // Public encapsulation access indicators for the layout rendering pipeline
     bool GetIsAggroed() const { return isAggroed; }
     int GetDirection() const { return direction; }
     bool GetIsMonsterAttacking() const { return isMonsterAttacking; }
     int GetCurrentHP() const { return health; }
 };
 
-#endif // ENEMY_H
+#endif

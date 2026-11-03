@@ -2,7 +2,6 @@
 #define ENGINE_H
 
 #include <SDL2/SDL.h>
-
 #include <chrono>
 #include <string>
 #include <vector>
@@ -13,6 +12,7 @@
 #include "EnemyManager.h"
 #include "Camera.h"
 #include "InputManager.h"
+#include "Texture.h"
 
 struct Door {
     SDL_Rect hitbox;
@@ -35,26 +35,26 @@ private:
     std::string windowTitle;
 
     Player player;
-
     Camera camera;
     InputManager inputManager;
-    int currentRoom;
+    Texture playerIdleTexture;
+    Texture playerWalkTextures[6];
+    Texture stoneTilesTexture;
 
+
+    int currentRoom;
     int prisonDoorHP;
     bool isPrisonDoorBroken;
     bool hasHitDoorThisSwing;
     SDL_Rect prisonDoorRect;
-
     SDL_Rect shrineHitbox;
     bool isShrineActivated;
     float shrineGlowTimer;
-
     float areaTitleCardTimer;
     const char* currentAreaName;
 
     Room room;
     std::vector<Door> doors;
-
     EnemyManager enemyManager;
     std::vector<Particle> particles;
 
@@ -73,4 +73,4 @@ public:
     void Stop();
 };
 
-#endif // ENGINE_H
+#endif

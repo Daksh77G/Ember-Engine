@@ -96,6 +96,27 @@ void Engine::Initialize() {
                               windowWidth, windowHeight, SDL_WINDOW_SHOWN | SDL_WINDOW_ALLOW_HIGHDPI);
     renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
     SDL_RenderSetLogicalSize(renderer, 1280, 720);
+    if (!playerIdleTexture.Load(renderer, "assets/sprites/player/idle.png")) {
+        std::cerr << "Failed to load player idle sprite." << std::endl;
+    } else {
+        std::cout << "Player idle sprite loaded successfully." << std::endl;
+    }
+
+    for (int i = 0; i < 6; ++i) {
+        std::string path = "assets/sprites/player/walk_" +
+                           std::to_string(i) + ".png";
+        if (!playerWalkTextures[i].Load(renderer, path)) {
+            std::cerr << "Failed to load walk frame: "
+                      << path << std::endl;
+        }
+    }
+
+    if (!stoneTilesTexture.Load(renderer, "assets/tilesets/01_stone_tiles.png")) {
+        std::cerr << "Failed to load gothic stone tileset." << std::endl;
+    } else {
+        std::cout << "Gothic stone tileset loaded successfully." << std::endl;
+    }
+
     LoadRoom(0);
     isRunning = true;
 }

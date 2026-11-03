@@ -298,6 +298,9 @@ else ++i;
 }
 }
 void Engine::Clean() {
+    stoneTilesTexture.Free();
+    playerIdleTexture.Free();
+    for (auto& texture : playerWalkTextures) texture.Free();
 std::cout << "Ember Engine cleaning up..." << std::endl;
 enemyManager.Clear();
 particles.clear();

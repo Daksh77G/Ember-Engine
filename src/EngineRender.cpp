@@ -60,6 +60,12 @@ void Engine::Render() {
         SDL_SetRenderDrawColor(renderer, 65, 78, 96, 255); SDL_RenderFillRect(renderer, &t);
     }
 
+    // TEMPORARY TILESET DEBUG
+    if (stoneTilesTexture.IsLoaded()) {
+        SDL_Rect atlasPreview = {900, 20, 300, 155};
+        stoneTilesTexture.Render(renderer, atlasPreview);
+    }
+
     // Jail Bars
     if (!isPrisonDoorBroken && currentRoom == 0) {
         int startGateX = (int)(prisonDoorRect.x - camera.GetX());
@@ -169,16 +175,57 @@ void Engine::Render() {
     for (auto& p : particles) { float origPX = p.x; p.x -= camera.GetX(); p.Render(renderer); p.x = origPX; }
 
     float plX = player.x - camera.GetX(), plY = player.y;
-    SDL_Rect cloak = { (int)plX + 8, (int)plY + 20, 48, 44 };
-    if (player.currentState == PlayerState::DODGING) SDL_SetRenderDrawColor(renderer, 41, 128, 185, 180); 
-    else if (player.currentState == PlayerState::HEALING) SDL_SetRenderDrawColor(renderer, 240, 240, 245, 220); 
-    else SDL_SetRenderDrawColor(renderer, 108, 113, 125, 255);
-    SDL_RenderFillRect(renderer, &cloak);
+    bool isMoving = player.moveLeft || player.moveRight;
+    int frame = isMoving
+        ? static_cast<int>((SDL_GetTicks() / 100) % 6)
+        : 0;
 
-    int bOffset = (player.moveLeft || player.moveRight && player.currentState == PlayerState::IDLE) ? (player.animFrame % 2 * 3) : 0;
-SDL_Rect head = { (int)plX + 6, (int)plY - 4 + bOffset, 52, 28 }, pEyeL = { (int)plX + 16 + ((player.facingDirection==1)?6:-6), (int)plY + 6 + bOffset, 10, 14 }, pEyeR = { (int)plX + 36 + ((player.facingDirection==1)?6:-6), (int)plY + 6 + bOffset, 10, 14 };
-SDL_SetRenderDrawColor(renderer, 236, 240, 241, 255); SDL_RenderFillRect(renderer, &head);
-SDL_SetRenderDrawColor(renderer, 14, 15, 22, 255); SDL_RenderFillRect(renderer, &pEyeL); SDL_RenderFillRect(renderer, &pEyeR);
+    SDL_Rect playerSprite = {
+        static_cast<int>(plX),
+        static_cast<int>(plY) - 16,
+        64,
+        80
+    };
+
+    if (isMoving && playerWalkTextures[frame].IsLoaded()) {
+        playerWalkTextures[frame].Render(
+            renderer, playerSprite, nullptr, player.facingDirection != 1
+        );
+    } else if (playerIdleTexture.IsLoaded()) {
+        playerIdleTexture.Render(
+            renderer, playerSprite, nullptr, player.facingDirection != 1
+        );
+    } else {
+        SDL_Rect cloak = { (int)plX + 8, (int)plY + 20, 48, 44 };
+
+        if (player.currentState == PlayerState::DODGING)
+            SDL_SetRenderDrawColor(renderer, 41, 128, 185, 180);
+        else if (player.currentState == PlayerState::HEALING)
+            SDL_SetRenderDrawColor(renderer, 240, 240, 245, 220);
+        else
+            SDL_SetRenderDrawColor(renderer, 108, 113, 125, 255);
+
+        SDL_RenderFillRect(renderer, &cloak);
+
+        SDL_Rect head = {
+            (int)plX + 6, (int)plY - 4, 52, 28
+        };
+        SDL_Rect pEyeL = {
+            (int)plX + 16 + ((player.facingDirection == 1) ? 6 : -6),
+            (int)plY + 6, 10, 14
+        };
+        SDL_Rect pEyeR = {
+            (int)plX + 36 + ((player.facingDirection == 1) ? 6 : -6),
+            (int)plY + 6, 10, 14
+        };
+
+        SDL_SetRenderDrawColor(renderer, 236, 240, 241, 255);
+        SDL_RenderFillRect(renderer, &head);
+
+        SDL_SetRenderDrawColor(renderer, 14, 15, 22, 255);
+        SDL_RenderFillRect(renderer, &pEyeL);
+        SDL_RenderFillRect(renderer, &pEyeR);
+    }
 // Sweeping Weapon Crescent
 if (player.isAttackActive) {
 int aX = (int)((float)player.attackHitbox.x - camera.GetX());
@@ -202,5 +249,6 @@ SDL_Rect b = { (int)plX + 14, (int)plY - 42, 36, 26 }, t1 = { (int)plX + 22, (in
 SDL_SetRenderDrawColor(renderer, 236, 240, 241, 255); SDL_RenderFillRect(renderer, &b);
 SDL_SetRenderDrawColor(renderer, 14, 15, 22, 255); SDL_RenderFillRect(renderer, &t1); SDL_RenderFillRect(renderer, &t2); SDL_RenderFillRect(renderer, &t3); SDL_RenderFillRect(renderer, &t4);
 }
+
 this->RenderHUD();
 }
