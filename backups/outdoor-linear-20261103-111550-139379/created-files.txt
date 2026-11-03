@@ -1,0 +1,1 @@
+assets/areas/ashen_outskirts.area

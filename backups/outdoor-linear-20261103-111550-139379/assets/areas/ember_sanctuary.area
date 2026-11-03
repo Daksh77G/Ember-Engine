@@ -1,0 +1,11 @@
+name SACRED EMBER SHRINE
+width 1800
+background 34 31 46
+platform 0 620 1800 100
+platform 200 480 250 25
+platform 500 360 250 25
+platform 800 240 300 25
+enemy 650 300 50 50 140 150 40 200
+shrine 1050 520 40 100
+exit 10 520 40 100 1 2200 556
+exit 1750 520 40 100 3 2400 556

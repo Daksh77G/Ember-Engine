@@ -1,0 +1,5 @@
+assets/areas/world.txt
+assets/areas/ashen_keep.area
+assets/areas/forgotten_corridors.area
+assets/areas/ember_sanctuary.area
+assets/areas/overgrown_courtyard.area

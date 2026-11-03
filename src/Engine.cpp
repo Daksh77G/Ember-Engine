@@ -29,47 +29,26 @@ Engine::Engine()
 
 void Engine::LoadRoom(int roomID) {
     if (currentRoom == roomID) return;
+    if (!room.Load(roomID, isPrisonDoorBroken)) return;
 
-    std::cout << "Transitioning to Area Segment ID: " << roomID << std::endl;
     currentRoom = roomID;
-
+    hitEnemiesThisSwing.clear();
     enemyManager.Clear();
-    room.platforms.clear();
     doors.clear();
     particles.clear();
-
     areaTitleCardTimer = 2.5f;
-
-    room.Load(currentRoom, isPrisonDoorBroken);
     currentAreaName = room.name.c_str();
+    shrineHitbox = room.shrine;
 
-    if (currentRoom == 0) {
-        if (isPrisonDoorBroken) {
-            doors.push_back({ { 1200, 520, 40, 100 }, 1, 100.0f, 450.0f });
-        }
+    for (const auto& spawn : room.enemySpawns) {
+        enemyManager.Spawn(spawn.x, spawn.y, spawn.width, spawn.height,
+                           spawn.color, spawn.range);
     }
-    else if (currentRoom == 1) {
-        enemyManager.Spawn(
-            600.0f, 560.0f, 60, 60,
-            SDL_Color{220, 50, 50, 255}, 160.0f
-        );
-
-        enemyManager.Spawn(
-            1400.0f, 420.0f, 60, 60,
-            SDL_Color{220, 50, 50, 255}, -200.0f
-        );
-
-        doors.push_back({ { 10, 520, 40, 100 }, 0, 1100.0f, 450.0f });
-        doors.push_back({ { 2350, 520, 40, 100 }, 2, 100.0f, 450.0f });
+    for (const auto& exit : room.exits) {
+        doors.push_back({exit.hitbox, exit.targetRoom, exit.spawnX, exit.spawnY});
     }
-    else if (currentRoom == 2) {
-        enemyManager.Spawn(
-            650.0f, 300.0f, 50, 50,
-            SDL_Color{150, 40, 200, 255}, 140.0f
-        );
-
-        doors.push_back({ { 10, 520, 40, 100 }, 1, 2200.0f, 450.0f });
-    }
+    std::cout << "Loaded area " << currentRoom << ": " << room.name
+              << " (" << room.width << " wide)" << std::endl;
 }
 
 void Engine::LoadConfiguration() {
@@ -117,10 +96,68 @@ void Engine::Initialize() {
         std::cout << "Gothic stone tileset loaded successfully." << std::endl;
     }
 
+    if (!platformPiecesTexture.Load(
+            renderer, "assets/tilesets/02_platform_pieces.png")) {
+        std::cerr << "Failed to load platform pieces." << std::endl;
+    } else {
+        std::cout << "Platform pieces loaded: "
+                  << platformPiecesTexture.GetWidth() << " x "
+                  << platformPiecesTexture.GetHeight() << std::endl;
+    }
+
     LoadRoom(0);
     isRunning = true;
 }
 
 void Engine::ProcessInput() {
-    inputManager.ProcessEvents(player, isRunning, hasHitDoorThisSwing);
+    SDL_Event event;
+    while (SDL_PollEvent(&event)) {
+        if (event.type == SDL_QUIT) {
+            isRunning = false;
+            continue;
+        }
+        if (event.type == SDL_WINDOWEVENT &&
+            event.window.event == SDL_WINDOWEVENT_FOCUS_LOST) {
+            player.moveLeft = false;
+            player.moveRight = false;
+        }
+        if (shrineState.menuOpen) {
+            if (event.type == SDL_KEYDOWN && !event.key.repeat) {
+                HandleShrineMenuKey(event.key.keysym.sym);
+            }
+            continue;
+        }
+        if (event.type == SDL_KEYDOWN) {
+            const SDL_Keycode key = event.key.keysym.sym;
+            if (event.key.repeat && key != SDLK_a && key != SDLK_d &&
+                key != SDLK_LEFT && key != SDLK_RIGHT) continue;
+            switch (key) {
+                case SDLK_ESCAPE: isRunning = false; break;
+                case SDLK_a: case SDLK_LEFT:
+                    player.moveLeft = true; player.facingDirection = -1; break;
+                case SDLK_d: case SDLK_RIGHT:
+                    player.moveRight = true; player.facingDirection = 1; break;
+                case SDLK_w: case SDLK_UP: player.Jump(); break;
+                case SDLK_LSHIFT: player.StartDodge(); break;
+                case SDLK_e:
+                    if (player.StartAttack()) {
+                        hasHitDoorThisSwing = false;
+                        hitEnemiesThisSwing.clear();
+                    }
+                    break;
+                case SDLK_h: player.StartHealing(); break;
+                case SDLK_r: TryOpenShrineMenu(); break;
+                default: break;
+            }
+        } else if (event.type == SDL_KEYUP) {
+            switch (event.key.keysym.sym) {
+                case SDLK_a: case SDLK_LEFT: player.moveLeft = false; break;
+                case SDLK_d: case SDLK_RIGHT: player.moveRight = false; break;
+                case SDLK_h: player.CancelHealing(); break;
+                default: break;
+            }
+        }
+    }
 }
+
+

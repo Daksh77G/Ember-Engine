@@ -99,7 +99,7 @@ void Player::FinishAttack() {
 bool Player::StartHealing() {
     if (currentState != PlayerState::IDLE ||
         soulEnergy < 33.0f ||
-        health >= MAX_HEALTH ||
+        health >= maxHealth ||
         !isGrounded) {
         return false;
     }
@@ -118,7 +118,7 @@ bool Player::UpdateHealing(double deltaTime) {
 
     if (healChannelTimer <= 0.0f) {
         soulEnergy -= 33.0f;
-        health = std::min(MAX_HEALTH, health + 1);
+        health = std::min(maxHealth, health + 1);
         currentState = PlayerState::IDLE;
 
         return true;
@@ -132,3 +132,5 @@ void Player::CancelHealing() {
         currentState = PlayerState::IDLE;
     }
 }
+
+

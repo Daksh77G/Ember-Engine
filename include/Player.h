@@ -41,6 +41,7 @@ public:
     float animTimer;
 
     int health;
+    int maxHealth = MAX_HEALTH;
     float soulEnergy;
     float healChannelTimer;
 
@@ -68,3 +69,5 @@ public:
 };
 
 #endif
+
+

@@ -1,30 +1,60 @@
 #include "Engine.h"
 #include "Font.h"
 #include <cmath>
+#include <string>
 
 void DrawPixelString(SDL_Renderer* ren, const char* text, int x, int y, int size);
 
 void Engine::RenderHUD() {
     // 1. ANCIENT MYTHIC CHECKPOINT REST SYSTEM
-    if (currentRoom == 2) {
-        int sX = (int)(shrineHitbox.x - camera.GetX());
-        int sY = shrineHitbox.y;
-        
-        SDL_Rect altarBase = { sX - 10, sY + 40, 60, 60 };
-        SDL_SetRenderDrawColor(renderer, 44, 62, 80, 255);
+    if (room.hasShrine) {
+        const int sX =
+            static_cast<int>(shrineHitbox.x - camera.GetX());
+        const int sY = shrineHitbox.y;
+
+        SDL_Rect altarBase = {sX - 10, sY + 40, 60, 60};
+        SDL_SetRenderDrawColor(renderer, 62, 51, 77, 255);
         SDL_RenderFillRect(renderer, &altarBase);
 
-        Uint8 glowValue = static_cast<Uint8>(180 + sin(shrineGlowTimer) * 75);
-        SDL_Rect flameCore = { sX, sY + 6, 40, 34 };
-        
-        if (isShrineActivated) {
-            SDL_SetRenderDrawColor(renderer, 241, 196, 15, glowValue); 
-            DrawPixelString(renderer, "SHRINE AWAKENED", sX - 55, sY - 40, 10);
-        } else {
-            SDL_SetRenderDrawColor(renderer, 230, 126, 34, glowValue); 
-            DrawPixelString(renderer, "COMMUNE WITH ALTAR", sX - 65, sY - 40, 10);
-        }
+        SDL_Rect altarTrim = {sX - 14, sY + 40, 68, 6};
+        SDL_SetRenderDrawColor(renderer, 111, 87, 130, 255);
+        SDL_RenderFillRect(renderer, &altarTrim);
+
+        SDL_Rect flameCore = {sX + 7, sY + 9, 26, 31};
+        const Uint8 green =
+            static_cast<Uint8>(165 + std::sin(shrineGlowTimer) * 25);
+        SDL_SetRenderDrawColor(renderer, 255, green, 61, 255);
         SDL_RenderFillRect(renderer, &flameCore);
+
+        const float distanceX = std::abs(
+            player.x + Player::SIZE / 2.0f -
+            (shrineHitbox.x + shrineHitbox.w / 2.0f)
+        );
+        const float feetDistance = std::abs(
+            player.y + Player::SIZE -
+            (shrineHitbox.y + shrineHitbox.h)
+        );
+
+        if (shrineState.resting) {
+            DrawPixelString(renderer, "RESTING", sX - 40, sY - 55, 10);
+
+            SDL_Rect back = {sX - 40, sY - 28, 120, 6};
+            const float progress =
+                1.0f - shrineState.remaining / ShrineState::REST_DURATION;
+            SDL_Rect fill = {
+                sX - 40, sY - 28,
+                static_cast<int>(120.0f * progress), 6
+            };
+
+            SDL_SetRenderDrawColor(renderer, 48, 40, 59, 255);
+            SDL_RenderFillRect(renderer, &back);
+            SDL_SetRenderDrawColor(renderer, 244, 181, 91, 255);
+            SDL_RenderFillRect(renderer, &fill);
+        } else if (shrineState.noticeTimer > 0.0f) {
+            DrawPixelString(renderer, "RESTORED", sX - 55, sY - 40, 10);
+        } else if (distanceX < 110.0f && feetDistance < 30.0f) {
+            DrawPixelString(renderer, "R CAMPFIRE", sX - 55, sY - 40, 10);
+        }
     }
 
     if (currentRoom == 1) {
@@ -69,5 +99,15 @@ void Engine::RenderHUD() {
     SDL_SetRenderDrawColor(renderer, 44, 62, 80, 255); SDL_RenderFillRect(renderer, &stB);
     SDL_SetRenderDrawColor(renderer, 46, 204, 113, 255); SDL_RenderFillRect(renderer, &stF);
 
+    const std::string ashText = "ASH " + std::to_string(progression.ash);
+    DrawPixelString(renderer, ashText.c_str(), 1030, 35, 12);
+    if (progression.rewardNoticeTimer > 0.0f) {
+        const std::string rewardText = "+" +
+            std::to_string(progression.rewardNoticeAmount) + " ASH";
+        DrawPixelString(renderer, rewardText.c_str(), 1030, 68, 9);
+    }
+    RenderShrineMenu();
     SDL_RenderPresent(renderer);
 }
+
+

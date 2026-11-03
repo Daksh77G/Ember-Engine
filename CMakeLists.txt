@@ -20,6 +20,8 @@ add_executable(AshenHollow
     src/InputManager.cpp
     src/Collision.cpp
     src/EngineUpdate.cpp
+    src/EngineShrine.cpp
+    src/EngineProgression.cpp
     src/EngineRender.cpp
     src/EngineRenderHUD.cpp
     src/Texture.cpp
@@ -35,3 +37,5 @@ target_link_libraries(AshenHollow PRIVATE
     ${SDL2_LIBRARIES}
     ${PNG_LIBRARY}
 )
+
+

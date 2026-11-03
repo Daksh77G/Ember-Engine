@@ -34,31 +34,36 @@ static const unsigned char FontMatrix[26][5] = {
 
 inline void DrawPixelChar(SDL_Renderer* ren, char c, int x, int y, int size) {
     SDL_SetRenderDrawColor(ren, 236, 240, 241, 255);
-    
-    if (c == '-') {
-        SDL_Rect dash = { x, y + (size), size, 2 };
-        SDL_RenderFillRect(ren, &dash);
-        return;
-    }
-    
+    static const unsigned char digits[10][5] = {
+        {7,5,5,5,7}, {2,6,2,2,7}, {7,1,7,4,7}, {7,1,7,1,7},
+        {5,5,7,1,1}, {7,4,7,1,7}, {7,4,7,5,7}, {7,1,1,1,1},
+        {7,5,7,5,7}, {7,5,7,1,7}
+    };
+    static const unsigned char plus[5] = {0,2,7,2,0};
+    static const unsigned char dash[5] = {0,0,7,0,0};
+    static const unsigned char slash[5] = {1,1,2,4,4};
+    static const unsigned char colon[5] = {0,2,0,2,0};
+    const unsigned char* glyph = nullptr;
     if (c >= 'a' && c <= 'z') c -= 32;
-    if (c < 'A' || c > 'Z') return;
-    
-    int letterIndex = c - 'A';
-    int pixelScale = size / 3;
-
+    if (c >= 'A' && c <= 'Z') glyph = FontMatrix[c - 'A'];
+    else if (c >= '0' && c <= '9') glyph = digits[c - '0'];
+    else if (c == '+') glyph = plus;
+    else if (c == '-') glyph = dash;
+    else if (c == '/') glyph = slash;
+    else if (c == ':') glyph = colon;
+    if (!glyph) return;
+    const int scale = size / 3 > 0 ? size / 3 : 1;
     for (int row = 0; row < 5; ++row) {
-        unsigned char bitRow = FontMatrix[letterIndex][row];
         for (int col = 0; col < 3; ++col) {
-            if ((bitRow >> (2 - col)) & 1) {
-                // CORE FIX: Wrap both Y and Height math entirely inside int static_casts
-                int posY = y + (int)(row * pixelScale * 1.3);
-                int posH = (int)(pixelScale * 1.3);
-                SDL_Rect dot = { x + (col * pixelScale), posY, pixelScale, posH };
+            if ((glyph[row] >> (2 - col)) & 1) {
+                SDL_Rect dot = {
+                    x + col * scale,
+                    y + static_cast<int>(row * scale * 1.3),
+                    scale, static_cast<int>(scale * 1.3)
+                };
                 SDL_RenderFillRect(ren, &dot);
             }
         }
     }
 }
-
 #endif

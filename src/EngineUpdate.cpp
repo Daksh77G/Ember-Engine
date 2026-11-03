@@ -7,6 +7,16 @@
 #include <cmath>
 
 void Engine::Update(double deltaTime) {
+    if (progression.rewardNoticeTimer > 0.0f) {
+        progression.rewardNoticeTimer -= static_cast<float>(deltaTime);
+    }
+    if (UpdateShrineRest(deltaTime)) {
+        shrineGlowTimer += static_cast<float>(deltaTime) * 3.0f;
+        return;
+    }
+
+    playerHurtTimer = std::max(0.0f,
+        playerHurtTimer - static_cast<float>(deltaTime));
     float previousY = player.y;
 
     player.UpdateAnimation(deltaTime);
@@ -95,7 +105,7 @@ void Engine::Update(double deltaTime) {
         }
     }
 
-    int currentLevelMaxX = (currentRoom == 0) ? 1280 : ((currentRoom == 1) ? 2400 : 1800);
+    const int currentLevelMaxX = room.width;
 
     if (!isPrisonDoorBroken && currentRoom == 0) {
         if (player.x + Player::SIZE > prisonDoorRect.x && player.x < prisonDoorRect.x + prisonDoorRect.w) {
@@ -121,24 +131,9 @@ void Engine::Update(double deltaTime) {
     }
     player.isGrounded = steppedOnPlatform;
 
-    camera.Follow(player.x, Player::SIZE, windowWidth);
+    camera.Follow(player.x, Player::SIZE, 1280, room.width);
 
-    if (currentRoom == 2) {
-        if (Collision::Check(player.x, player.y, Player::SIZE, Player::SIZE,
-                                        (float)shrineHitbox.x, (float)shrineHitbox.y, shrineHitbox.w, shrineHitbox.h)) {
-            if (!isShrineActivated) {
-                isShrineActivated = true;
-                player.health = Player::MAX_HEALTH; 
-                std::cout << "CHECKPOINT RESTORED: Saved at Ember Altar!" << std::endl;
-                
-                for (int p = 0; p < 25; ++p) {
-                    particles.push_back(Particle((float)shrineHitbox.x + 20, (float)shrineHitbox.y + 50, (float)(rand()%120-60), (float)(-150 - rand()%100), 0.6f, {241, 196, 15, 255}));
-                }
-            }
-        } else {
-            if (player.x < shrineHitbox.x - 200) isShrineActivated = false;
-        }
-    }
+    // Shrine interaction is handled by UpdateShrineRest().
 
     for (size_t dIndex = 0; dIndex < doors.size(); ++dIndex) {
         Door door = doors[dIndex];
@@ -154,9 +149,16 @@ void Engine::Update(double deltaTime) {
         Door door = doors[dIndex];
         if (Collision::Check(player.x, player.y, Player::SIZE, Player::SIZE, (float)(door.hitbox.x), (float)(door.hitbox.y), door.hitbox.w, door.hitbox.h)) {
             LoadRoom(door.targetRoom);
+            if (currentRoom != door.targetRoom) return;
             player.x = door.spawnPlayerX;
             player.y = door.spawnPlayerY;
             player.velocityY = 0.0f;
+            player.currentState = PlayerState::IDLE;
+            player.stateTimer = 0.0f;
+            player.isAttackActive = false;
+            player.isGrounded = false;
+            camera.SnapTo(player.x, Player::SIZE, 1280, room.width);
+            return;
             break; 
         }
     }
@@ -172,14 +174,20 @@ for (size_t i = 0; i < enemies.size(); ) {
 
     if (enemy->GetIsMonsterAttacking() &&
         (rand() % 100 < 5) &&
-        player.currentState != PlayerState::DODGING) {
+        player.currentState != PlayerState::DODGING && playerHurtTimer <= 0.0f) {
 
         float dist = std::abs(enemy->GetX() - player.x);
 
         if (dist < 80.0f && std::abs(enemy->GetY() - player.y) < 50.0f) {
             player.health--;
+            playerHurtTimer = 0.7f;
             std::cout << "SLASHED BY BUG! Remaining Masks: "
                       << player.health << std::endl;
+
+            if (player.health <= 0) {
+                RespawnAtCheckpoint();
+                return;
+            }
 
             player.x = (enemy->GetDirection() == 1)
                 ? player.x + 80.0f
@@ -190,6 +198,7 @@ for (size_t i = 0; i < enemies.size(); ) {
     }
 
     if (player.isAttackActive &&
+        hitEnemiesThisSwing.count(enemy) == 0 &&
         Collision::Check(
             (float)player.attackHitbox.x,
             (float)player.attackHitbox.y,
@@ -200,6 +209,7 @@ for (size_t i = 0; i < enemies.size(); ) {
             enemy->GetWidth(),
             enemy->GetHeight())) {
 
+        hitEnemiesThisSwing.insert(enemy);
         player.soulEnergy = std::min(
             Player::MAX_SOUL, player.soulEnergy + 34.0f
         );
@@ -207,6 +217,7 @@ for (size_t i = 0; i < enemies.size(); ) {
         int remainingEnemyHP = enemy->Damage(1);
 
         if (remainingEnemyHP <= 0) {
+            AwardAsh(Progression::KILL_REWARD);
             for (int p = 0; p < 15; ++p) {
                 particles.push_back(Particle(
                     enemy->GetX() + 30,
@@ -239,7 +250,7 @@ for (size_t i = 0; i < enemies.size(); ) {
         }
     }
     else {
-        if (player.currentState != PlayerState::DODGING) {
+        if (player.currentState != PlayerState::DODGING && playerHurtTimer <= 0.0f) {
             if (Collision::Check(
                 player.x, player.y,
                 Player::SIZE, Player::SIZE,
@@ -247,6 +258,7 @@ for (size_t i = 0; i < enemies.size(); ) {
                 enemy->GetWidth(), enemy->GetHeight())) {
 
                 player.health--;
+            playerHurtTimer = 0.7f;
 
                 for (int p = 0; p < 10; ++p) {
                     particles.push_back(Particle(
@@ -260,21 +272,8 @@ for (size_t i = 0; i < enemies.size(); ) {
                 }
 
                 if (player.health <= 0) {
-                    if (isShrineActivated) {
-                        LoadRoom(2);
-                        player.x = 900.0f;
-                        player.y = 500.0f;
-                    }
-                    else {
-                        isPrisonDoorBroken = false;
-                        prisonDoorHP = 3;
-                        LoadRoom(0);
-                        player.x = 150.0f;
-                        player.y = 400.0f;
-                    }
-
-                    player.health = 5;
-                    player.soulEnergy = 0.0f;
+                    RespawnAtCheckpoint();
+                    return;
                 }
                 else {
                     player.x = (player.facingDirection == 1)
@@ -298,6 +297,7 @@ else ++i;
 }
 }
 void Engine::Clean() {
+    platformPiecesTexture.Free();
     stoneTilesTexture.Free();
     playerIdleTexture.Free();
     for (auto& texture : playerWalkTextures) texture.Free();
@@ -327,3 +327,5 @@ SDL_Delay(TARGET_FPS_MS - frameTicks);
 Clean();
 }
 void Engine::Stop() { isRunning = false; }
+
+

@@ -13,6 +13,9 @@
 #include "Camera.h"
 #include "InputManager.h"
 #include "Texture.h"
+#include "ShrineState.h"
+#include "Progression.h"
+#include <unordered_set>
 
 struct Door {
     SDL_Rect hitbox;
@@ -40,6 +43,7 @@ private:
     Texture playerIdleTexture;
     Texture playerWalkTextures[6];
     Texture stoneTilesTexture;
+    Texture platformPiecesTexture;
 
 
     int currentRoom;
@@ -49,6 +53,10 @@ private:
     SDL_Rect prisonDoorRect;
     SDL_Rect shrineHitbox;
     bool isShrineActivated;
+    ShrineState shrineState;
+    Progression progression;
+    std::unordered_set<Enemy*> hitEnemiesThisSwing;
+    float playerHurtTimer = 0.0f;
     float shrineGlowTimer;
     float areaTitleCardTimer;
     const char* currentAreaName;
@@ -66,6 +74,12 @@ private:
     void RenderHUD();
     void Clean();
     void LoadRoom(int roomID);
+    bool UpdateShrineRest(double deltaTime);
+    void RespawnAtCheckpoint();
+    void TryOpenShrineMenu();
+    void HandleShrineMenuKey(SDL_Keycode key);
+    void RenderShrineMenu();
+    void AwardAsh(int amount);
 
 public:
     Engine();
@@ -74,3 +88,5 @@ public:
 };
 
 #endif
+
+
