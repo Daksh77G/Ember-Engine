@@ -10,6 +10,12 @@ find_package(SDL2 REQUIRED)
 add_executable(EmberEngine 
     src/main.cpp 
     src/Engine.cpp
+    src/Player.cpp
+    src/Room.cpp
+    src/EnemyManager.cpp
+    src/Camera.cpp
+    src/InputManager.cpp
+    src/Collision.cpp
     src/EngineUpdate.cpp
     src/EngineRender.cpp
     src/EngineRenderHUD.cpp

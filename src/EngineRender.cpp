@@ -17,7 +17,7 @@ void Engine::Render() {
     SDL_SetRenderDrawColor(renderer, 16, 16, 22, 255); 
     SDL_RenderClear(renderer);
 
-    float parallaxOffsetX = cameraX * 0.3f;
+    float parallaxOffsetX = camera.GetX() * 0.3f;
     for (int i = 0; i < 15; ++i) {
         int pX = (i * 240) - (int)parallaxOffsetX;
         SDL_Rect body = { pX, -50, 45, 770 }, cap = { pX - 5, -50, 55, 15 }, bse = { pX - 5, 705, 55, 15 };
@@ -41,7 +41,7 @@ void Engine::Render() {
     }
 
     if (currentRoom == 0) {
-        int bX = 220 - (int)cameraX;
+        int bX = 220 - (int)camera.GetX();
         SDL_Rect plate = { bX, 180, 400, 240 }, trim = { bX, 180, 400, 4 };
         SDL_SetRenderDrawColor(renderer, 28, 30, 40, 255); SDL_RenderFillRect(renderer, &plate);
         SDL_SetRenderDrawColor(renderer, 52, 73, 94, 255); SDL_RenderFillRect(renderer, &trim);
@@ -54,15 +54,15 @@ void Engine::Render() {
 
     // Platforms
     SDL_SetRenderDrawColor(renderer, 36, 43, 54, 255); 
-    for (size_t i = 0; i < platforms.size(); ++i) {
-        SDL_Rect r = { (int)(platforms[i].x - cameraX), platforms[i].y, platforms[i].w, platforms[i].h }, t = { (int)(platforms[i].x - cameraX), platforms[i].y, platforms[i].w, 4 };
+    for (size_t i = 0; i < room.platforms.size(); ++i) {
+        SDL_Rect r = { (int)(room.platforms[i].x - camera.GetX()), room.platforms[i].y, room.platforms[i].w, room.platforms[i].h }, t = { (int)(room.platforms[i].x - camera.GetX()), room.platforms[i].y, room.platforms[i].w, 4 };
         SDL_SetRenderDrawColor(renderer, 36, 43, 54, 255); SDL_RenderFillRect(renderer, &r);
         SDL_SetRenderDrawColor(renderer, 65, 78, 96, 255); SDL_RenderFillRect(renderer, &t);
     }
 
     // Jail Bars
     if (!isPrisonDoorBroken && currentRoom == 0) {
-        int startGateX = (int)(prisonDoorRect.x - cameraX);
+        int startGateX = (int)(prisonDoorRect.x - camera.GetX());
         SDL_SetRenderDrawColor(renderer, 142, 68, 173, 255); 
         for (int barOffset = 0; barOffset < prisonDoorRect.w; barOffset += 6) {
             SDL_Rect thinBar = { startGateX + barOffset, prisonDoorRect.y, 3, prisonDoorRect.h };
@@ -78,7 +78,7 @@ void Engine::Render() {
 
     // Cylinder pillar
     if (isPrisonDoorBroken && currentRoom == 0) {
-        int arcX = 700 - (int)cameraX;
+        int arcX = 700 - (int)camera.GetX();
         SDL_Rect edgeL = { arcX, 0, 6, 260 }, mid = { arcX + 6, 0, 24, 260 }, edgeR = { arcX + 30, 0, 6, 260 };
         SDL_SetRenderDrawColor(renderer, 28, 33, 41, 255);  SDL_RenderFillRect(renderer, &edgeL);
         SDL_SetRenderDrawColor(renderer, 44, 53, 64, 255);  SDL_RenderFillRect(renderer, &mid);
@@ -98,18 +98,17 @@ void Engine::Render() {
     // Gateways
     for (size_t dIndex = 0; dIndex < doors.size(); dIndex++) {
         Door door = doors[dIndex];
-        int dX = (int)(door.hitbox.x - cameraX), dY = door.hitbox.y;
+        int dX = (int)(door.hitbox.x - camera.GetX()), dY = door.hitbox.y;
         SDL_Rect doorRect = { dX, dY, door.hitbox.w, door.hitbox.h }, lintel = { dX - 4, dY - 8, door.hitbox.w + 8, 8 };
         SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255); SDL_RenderFillRect(renderer, &doorRect);
         SDL_SetRenderDrawColor(renderer, 76, 92, 107, 255); SDL_RenderFillRect(renderer, &lintel);
     }
 
     // Advanced Shaped Beetle Enemy
-    for (size_t i = 0; i < gameObjects.size(); ++i) {
-        Enemy* enemy = dynamic_cast<Enemy*>(gameObjects[i]);
-        if (!enemy) continue;
+    for (size_t i = 0; i < enemyManager.GetEnemies().size(); ++i) {
+        Enemy* enemy = enemyManager.GetEnemies()[i].get();
 
-        float oX = enemy->GetX() - cameraX;
+        float oX = enemy->GetX() - camera.GetX();
         float oY = enemy->GetY();
         int oW = enemy->GetWidth();
         int oH = enemy->GetHeight();
@@ -167,38 +166,38 @@ void Engine::Render() {
         }
     }
 
-    for (auto& p : particles) { float origPX = p.x; p.x -= cameraX; p.Render(renderer); p.x = origPX; }
+    for (auto& p : particles) { float origPX = p.x; p.x -= camera.GetX(); p.Render(renderer); p.x = origPX; }
 
-    float plX = playerX - cameraX, plY = playerY;
+    float plX = player.x - camera.GetX(), plY = player.y;
     SDL_Rect cloak = { (int)plX + 8, (int)plY + 20, 48, 44 };
-    if (currentState == PlayerState::DODGING) SDL_SetRenderDrawColor(renderer, 41, 128, 185, 180); 
-    else if (currentState == PlayerState::HEALING) SDL_SetRenderDrawColor(renderer, 240, 240, 245, 220); 
+    if (player.currentState == PlayerState::DODGING) SDL_SetRenderDrawColor(renderer, 41, 128, 185, 180); 
+    else if (player.currentState == PlayerState::HEALING) SDL_SetRenderDrawColor(renderer, 240, 240, 245, 220); 
     else SDL_SetRenderDrawColor(renderer, 108, 113, 125, 255);
     SDL_RenderFillRect(renderer, &cloak);
 
-    int bOffset = (moveLeft || moveRight && currentState == PlayerState::IDLE) ? (animFrame % 2 * 3) : 0;
-SDL_Rect head = { (int)plX + 6, (int)plY - 4 + bOffset, 52, 28 }, pEyeL = { (int)plX + 16 + ((facingDirection==1)?6:-6), (int)plY + 6 + bOffset, 10, 14 }, pEyeR = { (int)plX + 36 + ((facingDirection==1)?6:-6), (int)plY + 6 + bOffset, 10, 14 };
+    int bOffset = (player.moveLeft || player.moveRight && player.currentState == PlayerState::IDLE) ? (player.animFrame % 2 * 3) : 0;
+SDL_Rect head = { (int)plX + 6, (int)plY - 4 + bOffset, 52, 28 }, pEyeL = { (int)plX + 16 + ((player.facingDirection==1)?6:-6), (int)plY + 6 + bOffset, 10, 14 }, pEyeR = { (int)plX + 36 + ((player.facingDirection==1)?6:-6), (int)plY + 6 + bOffset, 10, 14 };
 SDL_SetRenderDrawColor(renderer, 236, 240, 241, 255); SDL_RenderFillRect(renderer, &head);
 SDL_SetRenderDrawColor(renderer, 14, 15, 22, 255); SDL_RenderFillRect(renderer, &pEyeL); SDL_RenderFillRect(renderer, &pEyeR);
 // Sweeping Weapon Crescent
-if (isAttackActive) {
-int aX = (int)((float)attackHitbox.x - cameraX);
-int aY = attackHitbox.y;
-int aW = attackHitbox.w;
-int aH = attackHitbox.h;
+if (player.isAttackActive) {
+int aX = (int)((float)player.attackHitbox.x - camera.GetX());
+int aY = player.attackHitbox.y;
+int aW = player.attackHitbox.w;
+int aH = player.attackHitbox.h;
 SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
 for (int slice = 0; slice < aH; slice += 4) {
 float percentage = (float)slice / (float)aH;
 float curveFactor = sin(percentage * 3.14159f);
 int sliceW = (int)(aW * curveFactor);
-int sliceX = (facingDirection == 1) ? aX + (int)(slice * 0.4f) : (aX + aW - sliceW) - (int)(slice * 0.4f);
+int sliceX = (player.facingDirection == 1) ? aX + (int)(slice * 0.4f) : (aX + aW - sliceW) - (int)(slice * 0.4f);
 SDL_Rect bladeSlice = { sliceX, aY + slice, sliceW, 4 };
 Uint8 slashAlpha = (Uint8)(160 + (curveFactor * 95));
 SDL_SetRenderDrawColor(renderer, 245, 246, 250, slashAlpha); SDL_RenderFillRect(renderer, &bladeSlice);
 }
 SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_NONE);
 }
-if (!isPrisonDoorBroken && currentRoom == 0 && (playerX + PLAYER_SIZE >= prisonDoorRect.x - 20)) {
+if (!isPrisonDoorBroken && currentRoom == 0 && (player.x + Player::SIZE >= prisonDoorRect.x - 20)) {
 SDL_Rect b = { (int)plX + 14, (int)plY - 42, 36, 26 }, t1 = { (int)plX + 22, (int)plY - 36, 18, 4 }, t2 = { (int)plX + 22, (int)plY - 31, 14, 4 }, t3 = { (int)plX + 22, (int)plY - 26, 18, 4 }, t4 = { (int)plX + 22, (int)plY - 36, 4, 14 };
 SDL_SetRenderDrawColor(renderer, 236, 240, 241, 255); SDL_RenderFillRect(renderer, &b);
 SDL_SetRenderDrawColor(renderer, 14, 15, 22, 255); SDL_RenderFillRect(renderer, &t1); SDL_RenderFillRect(renderer, &t2); SDL_RenderFillRect(renderer, &t3); SDL_RenderFillRect(renderer, &t4);

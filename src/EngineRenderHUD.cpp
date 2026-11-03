@@ -7,7 +7,7 @@ void DrawPixelString(SDL_Renderer* ren, const char* text, int x, int y, int size
 void Engine::RenderHUD() {
     // 1. ANCIENT MYTHIC CHECKPOINT REST SYSTEM
     if (currentRoom == 2) {
-        int sX = (int)(shrineHitbox.x - cameraX);
+        int sX = (int)(shrineHitbox.x - camera.GetX());
         int sY = shrineHitbox.y;
         
         SDL_Rect altarBase = { sX - 10, sY + 40, 60, 60 };
@@ -54,18 +54,18 @@ void Engine::RenderHUD() {
     }
 
     // 3. HUD METERS
-    SDL_Rect sOrb = { 25, 25, 50, 50 }, sFill = { 25, 25 + (int)(50 * (1.0f - (soulEnergy / MAX_SOUL))), 50, (int)(50 * (soulEnergy / MAX_SOUL)) };
+    SDL_Rect sOrb = { 25, 25, 50, 50 }, sFill = { 25, 25 + (int)(50 * (1.0f - (player.soulEnergy / Player::MAX_SOUL))), 50, (int)(50 * (player.soulEnergy / Player::MAX_SOUL)) };
     SDL_SetRenderDrawColor(renderer, 35, 36, 42, 255); SDL_RenderFillRect(renderer, &sOrb);
     SDL_SetRenderDrawColor(renderer, 236, 240, 241, 255); SDL_RenderFillRect(renderer, &sFill);
 
-    for (int m = 0; m < playerHealth; ++m) {
+    for (int m = 0; m < player.health; ++m) {
         int mX = 95 + (m * 26), mY = 32;
         SDL_Rect sB = { mX, mY, 18, 22 }, nL = { mX + 3, mY + 6, 4, 6 }, nR = { mX + 11, mY + 6, 4, 6 };
         SDL_SetRenderDrawColor(renderer, 236, 240, 241, 255); SDL_RenderFillRect(renderer, &sB);
         SDL_SetRenderDrawColor(renderer, 14, 15, 22, 255); SDL_RenderFillRect(renderer, &nL); SDL_RenderFillRect(renderer, &nR);
     }
 
-    SDL_Rect stB = { 25, 85, 200, 10 }, stF = { 25, 85, (int)(200 * (stamina / MAX_STAMINA)), 10 };
+    SDL_Rect stB = { 25, 85, 200, 10 }, stF = { 25, 85, (int)(200 * (player.stamina / Player::MAX_STAMINA)), 10 };
     SDL_SetRenderDrawColor(renderer, 44, 62, 80, 255); SDL_RenderFillRect(renderer, &stB);
     SDL_SetRenderDrawColor(renderer, 46, 204, 113, 255); SDL_RenderFillRect(renderer, &stF);
 
