@@ -92,6 +92,7 @@ void Engine::Render() {
         }
     }
 
+    RenderPolishedCathedralBackdrop();
     const float parallaxOffsetX = camera.GetX() * 0.3f;
 
     if (!room.outdoors) {
@@ -142,7 +143,11 @@ void Engine::Render() {
     RenderCathedralApproachBackdrop();
     RenderRoomDecor();
 
-    if (!room.naturalTerrain) {
+    if ((currentRoom==21||currentRoom==22)&&artPolishTexture.IsLoaded()) {
+        for(const SDL_Rect& platform:room.platforms) {
+            if(platform.w>platform.h)RenderPolishedStone(platform,false,true);
+        }
+    } else if (!room.naturalTerrain) {
     // Platforms
     // Visual textures only: room.platforms remains unchanged.
     for (const SDL_Rect& platform : room.platforms) {
@@ -337,6 +342,7 @@ void Engine::Render() {
     }
 
     RenderGraveyardGround();
+    RenderConnectedStoneCaps();
     RenderGraveyardArenaMarker();
     RenderCausewayWaterBack();
     RenderTownEntranceRoad();
@@ -619,6 +625,8 @@ SDL_SetRenderDrawColor(renderer, 14, 15, 22, 255); SDL_RenderFillRect(renderer, 
 
 this->RenderHUD();
 }
+
+
 
 
 

@@ -19,7 +19,7 @@ public:
     Texture(const Texture&) = delete;
     Texture& operator=(const Texture&) = delete;
 
-    bool Load(SDL_Renderer* renderer, const std::string& path);
+    bool Load(SDL_Renderer* renderer, const std::string& path,bool nearest=false);
 
     void Render(SDL_Renderer* renderer,
                 const SDL_Rect& destination,
@@ -37,6 +37,8 @@ public:
 };
 
 #endif
+
+
 
 
 

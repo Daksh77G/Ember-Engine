@@ -118,6 +118,9 @@ void Engine::Initialize() {
     if (!architectureTexture.Load(renderer, "assets/tilesets/03_architecture_decor.png")) {
         std::cerr << "Architecture art unavailable; gameplay still works." << std::endl;
     }
+    if (!artPolishTexture.Load(renderer,"assets/tilesets/04_terrain_masonry_polish.png",true)) {
+        std::cerr << "Art polish atlas unavailable; retaining original visuals." << std::endl;
+    }
     lighting.Initialize(renderer);
     RefreshContinue();
     frontend.mode = FrontendMode::TITLE;
@@ -223,6 +226,8 @@ void Engine::ProcessInput() {
         }
     }
 }
+
+
 
 
 

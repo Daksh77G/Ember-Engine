@@ -44,6 +44,11 @@ void Engine::RenderCathedralApproachBackdrop(){
     const int x=static_cast<int>(std::round(2810-camera.GetX()));
     if(x+780 < 0||x>1290)return;
     auto masonry=[&](int xx,int yy,int w,int h){
+        if(artPolishTexture.IsLoaded()){
+            RenderPolishedStone({static_cast<int>(std::round(xx+camera.GetX())),yy,w,h},false,false);
+            Box(renderer,xx,yy,w,5,{117,106,126,255});
+            Box(renderer,xx+w-7,yy,7,h,{36,34,46,255});return;
+        }
         Box(renderer,xx,yy,w,h,{57,51,70,255});
         if(stoneTilesTexture.IsLoaded()&&stoneTilesTexture.GetWidth()>=188&&stoneTilesTexture.GetHeight()>=90){
             for(int row=0;row<h;row+=64)for(int col=0;col<w;col+=64){
@@ -98,6 +103,7 @@ void Engine::RenderCathedralApproachBackdrop(){
 }
 
 void Engine::RenderCathedralApproachTrail(){
+    if(artPolishTexture.IsLoaded())return; // Path stones are now part of the textured terrain pass.
     if(currentRoom!=20)return;
     SDL_SetRenderDrawBlendMode(renderer,SDL_BLENDMODE_NONE);
     const int first=std::max(0,static_cast<int>(std::floor(camera.GetX()/16))*16-16);
@@ -118,3 +124,5 @@ void Engine::RenderCathedralApproachTrail(){
         }
     }
 }
+
+

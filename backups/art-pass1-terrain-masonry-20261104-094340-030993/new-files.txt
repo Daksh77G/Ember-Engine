@@ -1,0 +1,3 @@
+src/EngineArtPolish.cpp
+assets/tilesets/04_terrain_masonry_polish.json
+assets/tilesets/04_terrain_masonry_polish.png

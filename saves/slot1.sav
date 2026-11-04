@@ -1,12 +1,14 @@
 ASHEN_HOLLOW_SAVE 5
-ash 220
-health_upgrades 0
+ash 140
+health_upgrades 2
 prison_broken 1
-checkpoint 21 1153.6 556
-discovered 12 0 1 2 3 4 5 6 7 10 20 21 22
+checkpoint 21 1160 556
+discovered 11 0 1 2 3 4 5 6 7 20 21 22
 gravebound 1 1
-inventory 1
+inventory 2
 item worn_iron_sword 1
-equipped_weapon worn_iron_sword
-chests 0
+item vesper_greatsword 1
+equipped_weapon vesper_greatsword
+chests 1
+chest vesper_greatsword_drop
 cathedral_knight 1

@@ -1,0 +1,190 @@
+{
+  "version": 1,
+  "size": [
+    512,
+    384
+  ],
+  "regions": {
+    "floor0": [
+      0,
+      0,
+      64,
+      64
+    ],
+    "floor1": [
+      64,
+      0,
+      64,
+      64
+    ],
+    "floor2": [
+      128,
+      0,
+      64,
+      64
+    ],
+    "wall0": [
+      192,
+      0,
+      64,
+      64
+    ],
+    "wall1": [
+      256,
+      0,
+      64,
+      64
+    ],
+    "background0": [
+      320,
+      0,
+      64,
+      64
+    ],
+    "background1": [
+      384,
+      0,
+      64,
+      64
+    ],
+    "trim": [
+      448,
+      0,
+      64,
+      64
+    ],
+    "weathered0": [
+      0,
+      64,
+      64,
+      64
+    ],
+    "weathered1": [
+      64,
+      64,
+      64,
+      64
+    ],
+    "weathered2": [
+      128,
+      64,
+      64,
+      64
+    ],
+    "weathered3": [
+      192,
+      64,
+      64,
+      64
+    ],
+    "weathered4": [
+      256,
+      64,
+      64,
+      64
+    ],
+    "weathered5": [
+      320,
+      64,
+      64,
+      64
+    ],
+    "weathered6": [
+      384,
+      64,
+      64,
+      64
+    ],
+    "weathered7": [
+      448,
+      64,
+      64,
+      64
+    ],
+    "earth0": [
+      0,
+      128,
+      128,
+      128
+    ],
+    "earth1": [
+      128,
+      128,
+      128,
+      128
+    ],
+    "earth_dark": [
+      0,
+      256,
+      128,
+      128
+    ],
+    "turf0": [
+      256,
+      128,
+      128,
+      24
+    ],
+    "turf1": [
+      256,
+      160,
+      128,
+      24
+    ],
+    "stone_cap0": [
+      384,
+      128,
+      64,
+      8
+    ],
+    "stone_cap1": [
+      448,
+      128,
+      64,
+      8
+    ],
+    "path_stones": [
+      384,
+      152,
+      128,
+      8
+    ],
+    "wood0": [
+      128,
+      256,
+      64,
+      64
+    ],
+    "wood1": [
+      192,
+      256,
+      64,
+      64
+    ],
+    "grass_stone_transition0": [
+      256,
+      256,
+      64,
+      64
+    ],
+    "grass_stone_transition1": [
+      320,
+      256,
+      64,
+      64
+    ],
+    "grass_stone_transition2": [
+      384,
+      256,
+      64,
+      64
+    ],
+    "grass_stone_transition3": [
+      448,
+      256,
+      64,
+      64
+    ]
+  },
+  "derived_from": "Verified original stone atlas plus deterministic terrain texture processing."
+}

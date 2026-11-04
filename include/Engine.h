@@ -56,6 +56,7 @@ private:
     Texture playerWalkTextures[6];
     std::map<const Texture*, int> playerFootRows;
     Texture stoneTilesTexture;
+    Texture artPolishTexture;
     Texture platformPiecesTexture;
     Texture architectureTexture;
     LightingSystem lighting;
@@ -178,6 +179,10 @@ private:
     void RenderRoomDecor();
     void RenderGrassTerrainEdges();
     void RenderNaturalTerrain();
+    bool RenderPolishedNaturalTerrain();
+    void RenderPolishedStone(const SDL_Rect& bounds,bool background=false,bool cap=false);
+    void RenderPolishedCathedralBackdrop();
+    void RenderConnectedStoneCaps();
     void UpdateTownEntrance();
     void RenderTownEntranceBackdrop();
     void RenderTownEntranceRoad();
@@ -242,6 +247,8 @@ public:
 };
 
 #endif
+
+
 
 
 

@@ -40,6 +40,7 @@ add_executable(AshenHollow
     src/EngineLevelDesign.cpp
     src/EngineGrass.cpp
     src/EngineNaturalTerrain.cpp
+    src/EngineArtPolish.cpp
     src/EngineTownEntrance.cpp
     src/EngineTownResidents.cpp
     src/EngineWater.cpp
@@ -65,6 +66,8 @@ target_link_libraries(AshenHollow PRIVATE
     ${SDL2_LIBRARIES}
     ${PNG_LIBRARY}
 )
+
+
 
 
 

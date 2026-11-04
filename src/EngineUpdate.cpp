@@ -253,6 +253,7 @@ else ++i;
 }
 }
 void Engine::Clean() {
+    artPolishTexture.Free();
     lighting.Free();
     architectureTexture.Free();
     platformPiecesTexture.Free();
@@ -285,6 +286,8 @@ SDL_Delay(TARGET_FPS_MS - frameTicks);
 Clean();
 }
 void Engine::Stop() { isRunning = false; }
+
+
 
 
 

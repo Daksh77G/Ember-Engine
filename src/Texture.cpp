@@ -11,7 +11,7 @@ Texture::~Texture() {
     Free();
 }
 
-bool Texture::Load(SDL_Renderer* renderer, const std::string& path) {
+bool Texture::Load(SDL_Renderer* renderer, const std::string& path,bool nearest) {
     Free();
 
     if (!renderer) {
@@ -68,6 +68,9 @@ bool Texture::Load(SDL_Renderer* renderer, const std::string& path) {
     }
 
     SDL_SetTextureBlendMode(loadedTexture, SDL_BLENDMODE_BLEND);
+#if SDL_VERSION_ATLEAST(2,0,12)
+    if(nearest)SDL_SetTextureScaleMode(loadedTexture,SDL_ScaleModeNearest);
+#endif
 
     alphaMask.resize(static_cast<size_t>(imageWidth) * imageHeight);
     for (size_t i = 0; i < alphaMask.size(); ++i) alphaMask[i] = pixels[i * 4 + 3];
@@ -152,3 +155,5 @@ void Texture::RenderEffect(SDL_Renderer* renderer,const SDL_Rect& destination,
     SDL_SetTextureAlphaMod(texture,255);
     SDL_SetTextureBlendMode(texture,SDL_BLENDMODE_BLEND);
 }
+
+

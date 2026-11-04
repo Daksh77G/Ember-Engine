@@ -53,6 +53,7 @@ void GrassColumn(SDL_Renderer* r,int x,int worldX,int y,int width){
 
 void Engine::RenderNaturalTerrain(){
     if(!room.naturalTerrain)return;
+    if(RenderPolishedNaturalTerrain())return;
     SDL_SetRenderDrawBlendMode(renderer,SDL_BLENDMODE_NONE);
     const int viewLeft=static_cast<int>(std::floor(camera.GetX()))-8;
     const int viewRight=viewLeft+1296;
@@ -94,3 +95,5 @@ void Engine::RenderNaturalTerrain(){
         }
     }
 }
+
+
