@@ -10,7 +10,6 @@ prop lantern 200 340 42 122
 prop rubble 920 522 140 98
 prop pillar 2300 235 58 385
 # Return to the outskirts, clear of its new forward exit.
-exit 10 520 40 100 4 3000 556
 
 # Graveyard scenery lighting
 prop lantern 860 340 42 122
@@ -19,3 +18,7 @@ prop lantern 2440 350 42 122
 
 # Safe rest point before the arena trigger.
 shrine 1120 520 40 100
+
+# Opens after The Gravebound is defeated.
+
+

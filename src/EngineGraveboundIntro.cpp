@@ -19,10 +19,15 @@ void Ellipse(SDL_Renderer* r,int x,int y,int rx,int ry,SDL_Color c){
 }
 
 bool Engine::IsGraveyardIntroActive() const {
-    return currentRoom==5 && graveyardIntroTime>=0.0f && !graveyardSkullAwake;
+    return currentRoom==5 && graveyardIntroTime>=0.0f && !graveyardSkullAwake && !graveboundDefeated;
 }
 void Engine::BeginGraveyardIntro(){
-    graveyardIntroTime=0.0f;graveyardSkullAwake=false;
+    if (graveboundDefeated) return;
+    const bool replay = graveboundIntroSeen;
+    graveboundIntroSeen = true;
+    graveyardIntroTime = replay ? 3.6f : 0.0f;
+    graveyardSkullAwake = false;
+    if (!replay) SaveGame();
     player.moveLeft=false;player.moveRight=false;
     player.ClearJumpBuffer();player.coyoteTimer=0.0f;
     player.velocityY=0.0f;player.currentState=PlayerState::IDLE;
@@ -130,3 +135,6 @@ void Engine::RenderGraveboundIntroUI(){
     SDL_SetRenderDrawColor(renderer,127,77,163,255);SDL_RenderFillRect(renderer,&fill);
     SDL_SetRenderDrawColor(renderer,178,139,190,255);SDL_RenderDrawRect(renderer,&back);
 }
+
+
+

@@ -42,7 +42,7 @@ void Engine::RenderHUD() {
         } else if (shrineState.noticeTimer > 0.0f) {
             DrawPixelString(renderer, "RESTORED", sX - 55, sY - 40, 10);
         } else if (distanceX < 110.0f && feetDistance < 30.0f) {
-            DrawPixelString(renderer, "R CAMPFIRE", sX - 55, sY - 40, 10);
+            DrawPixelString(renderer, "R SHRINE", sX - 55, sY - 40, 10);
         }
     }
 
@@ -116,6 +116,13 @@ void Engine::RenderHUD() {
     SDL_SetRenderDrawColor(renderer,polish.staminaPulse>0.0f?240:78,
         polish.staminaPulse>0.0f?105:81,polish.staminaPulse>0.0f?87:99,255);
     SDL_RenderDrawRect(renderer,&staminaBack);
+    {
+        const float ready=player.attackCooldownRemaining<=0?1.0f:std::clamp(1.0f-player.attackCooldownRemaining/std::max(.01f,player.attackCooldownDuration),0.0f,1.0f);
+        SDL_Rect back={95,116,200,4},fill={95,116,static_cast<int>(200*ready),4};
+        SDL_SetRenderDrawColor(renderer,43,43,56,255);SDL_RenderFillRect(renderer,&back);
+        SDL_SetRenderDrawColor(renderer,ready>=1?139:187,ready>=1?159:141,ready>=1?147:83,255);SDL_RenderFillRect(renderer,&fill);
+        DrawPixelString(renderer,ready>=1?"E READY":"RECOVERING",305,113,3);
+    }
     if(polish.playerFlash>0.0f) {
         SDL_Rect damageOutline={89,26,player.maxHealth*26+7,34};
         SDL_SetRenderDrawColor(renderer,221,112,101,255);
@@ -141,9 +148,17 @@ void Engine::RenderHUD() {
     RenderShrineMenu();
     RenderGraveboundIntroUI();
     RenderGraveyardSignUI();
+    RenderGravekeeperUI();
+    RenderTownResidentsUI();
+    RenderWorldSkeletonUI();
+    RenderHouseUI();
+    RenderCathedralKnightUI();
+    RenderInventory();
     RenderFrontendOverlay();
     SDL_RenderPresent(renderer);
 }
+
+
 
 
 

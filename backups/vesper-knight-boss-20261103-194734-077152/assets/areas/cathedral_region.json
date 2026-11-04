@@ -1,0 +1,25 @@
+{
+  "id": "sunken_cathedral",
+  "name": "Sunken Cathedral",
+  "status": "exterior_playable_interiors_skeleton",
+  "rooms": [
+    20,
+    21,
+    22
+  ],
+  "entry_connection": "town_to_cathedral_approach",
+  "checkpoint_room": 21,
+  "lore_draft": {
+    "history": "A former sanctuary on the old pilgrimage road.",
+    "problem": "Its lower halls are intended to be flooded; water gameplay is not built yet.",
+    "secret": "The flooding may have been deliberate."
+  },
+  "future_work": [
+    "Water and traversal challenges",
+    "Enemies and environmental storytelling",
+    "A progression gate and onward region",
+    "A shortcut to an earlier area"
+  ],
+  "notes": "The outdoor ascent and summit cathedral exterior are implemented. The Nave and Transept remain traversal placeholders. connections.txt owns all live routes.",
+  "exterior_checkpoint_room": 20
+}

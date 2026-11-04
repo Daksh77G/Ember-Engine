@@ -32,8 +32,15 @@ void Engine::LoadRoom(int roomID) {
     if (!room.Load(roomID, isPrisonDoorBroken)) return;
 
     currentRoom = roomID;
+    inventoryOpen = false;
+    ResetTownResidents();
+    ResetCathedralKnight();
     lighting.Invalidate();
+    playerWasInWater = false;
+    waterSplashCooldown = 0.0f;
     graveyardSignOpen = false;
+    gravekeeperDialogueOpen = false;
+    gravekeeperLine = 0;
     ResetGraveyardArena();
     ResetPolish();
     discoveredAreas.insert(roomID);
@@ -49,9 +56,7 @@ void Engine::LoadRoom(int roomID) {
         enemyManager.Spawn(spawn.x, spawn.y, spawn.width, spawn.height,
                            spawn.color, spawn.range);
     }
-    for (const auto& exit : room.exits) {
-        doors.push_back({exit.hitbox, exit.targetRoom, exit.spawnX, exit.spawnY});
-    }
+    RefreshWorldConnections();
     std::cout << "Loaded area " << currentRoom << ": " << room.name
               << " (" << room.width << " wide)" << std::endl;
 }
@@ -154,6 +159,12 @@ void Engine::ProcessInput() {
             }
         }
         if (HandleFrontendEvent(event)) continue;
+        if (HandleTownGateTransitionEvent(event)) continue;
+        if (HandleInventoryEvent(event)) continue;
+        if (HandleVesperSwordPickupEvent(event)) continue;
+        if (HandleHouseEvent(event)) continue;
+        if (HandleTownResidentEvent(event)) continue;
+        if (HandleGravekeeperEvent(event)) continue;
         if (HandleGraveyardSignEvent(event)) continue;
         if (IsGraveyardIntroActive()) {
             if (event.type == SDL_KEYDOWN && !event.key.repeat && event.key.keysym.sym == SDLK_ESCAPE) OpenPauseMenu();
@@ -186,11 +197,12 @@ void Engine::ProcessInput() {
                         hasHitDoorThisSwing = false;
                         hitEnemiesThisSwing.clear();
                         graveboundCombat.hitByCurrentSwing=false;
-                    } else if (player.currentState == PlayerState::IDLE && player.stamina < 20.0f) {
+                        cathedralKnight.hitByCurrentSwing=false;
+                    } else if (player.currentState == PlayerState::IDLE && player.attackCooldownRemaining <= .0001f && player.stamina < GetWeaponCombatStats(player.equippedWeapon).staminaCost) {
                         ShowActionFeedback("NOT ENOUGH STAMINA", true);
                     }
                     break;
-                case SDLK_h:
+                case SDLK_q:
                     if (player.currentState == PlayerState::IDLE) {
                         if (player.health >= player.maxHealth) ShowActionFeedback("HEALTH IS FULL");
                         else if (player.soulEnergy < 33.0f) ShowActionFeedback("NOT ENOUGH SOUL", false, true);
@@ -205,12 +217,14 @@ void Engine::ProcessInput() {
             switch (event.key.keysym.sym) {
                 case SDLK_a: case SDLK_LEFT: player.moveLeft = false; break;
                 case SDLK_d: case SDLK_RIGHT: player.moveRight = false; break;
-                case SDLK_h: player.CancelHealing(); break;
+                case SDLK_q: player.CancelHealing(); break;
                 default: break;
             }
         }
     }
 }
+
+
 
 
 

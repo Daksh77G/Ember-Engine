@@ -1,0 +1,8 @@
+name THE MENDERS LODGING
+width 1280
+outdoors 0
+background 47 40 40
+solid 0 620 1280 140
+solid 0 0 20 620
+solid 1260 0 20 620
+# Entry and exit are explicit W interactions, not automatic portal rectangles.

@@ -1,0 +1,13 @@
+# TOWN_INTERIOR_V1
+name THE INNER TOWN
+width 3600
+outdoors 1
+terrain_style natural
+background 43 49 59
+terrain 0 620 3600 620 760
+solid 0 620 3600 140
+# Existing shrine/save system supports this new rest point.
+shrine 1500 520 40 100
+# Spawn outside the opposite trigger to prevent immediate bounce-back.
+
+

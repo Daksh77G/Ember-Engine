@@ -15,6 +15,11 @@ add_executable(AshenHollow
     src/Engine.cpp
     src/Player.cpp
     src/Room.cpp
+    src/WorldConnections.cpp
+    src/EngineWorld.cpp
+    src/EngineWorldSkeleton.cpp
+    src/EngineCathedralApproach.cpp
+    src/EngineCathedralKnight.cpp
     src/EnemyManager.cpp
     src/Camera.cpp
     src/InputManager.cpp
@@ -28,14 +33,24 @@ add_executable(AshenHollow
     src/EngineGraveyardArena.cpp
     src/EngineGraveboundIntro.cpp
     src/EngineGraveboundCombat.cpp
+    src/EngineGraveboundVictory.cpp
+    src/EngineGravekeeper.cpp
     src/EngineFrontend.cpp
     src/EngineTitle.cpp
     src/EngineLevelDesign.cpp
+    src/EngineGrass.cpp
+    src/EngineNaturalTerrain.cpp
+    src/EngineTownEntrance.cpp
+    src/EngineTownResidents.cpp
+    src/EngineWater.cpp
     src/EngineLighting.cpp
     src/LightingSystem.cpp
     src/EngineSave.cpp
     src/SaveStore.cpp
     src/EngineRender.cpp
+    src/EngineWeapons.cpp
+    src/EngineInventory.cpp
+    src/EngineHouses.cpp
     src/EngineRenderHUD.cpp
     src/Texture.cpp
 )
@@ -50,6 +65,14 @@ target_link_libraries(AshenHollow PRIVATE
     ${SDL2_LIBRARIES}
     ${PNG_LIBRARY}
 )
+
+
+
+
+
+
+
+
 
 
 

@@ -16,7 +16,7 @@ bool SaveStore::ReadSingle(const std::string& path, SaveData& result) {
     std::string magic, key, extra;
     int version, broken;
     size_t count;
-    if (!(input >> magic >> version) || magic != "ASHEN_HOLLOW_SAVE" || version != 1) return false;
+    if (!(input >> magic >> version) || magic != "ASHEN_HOLLOW_SAVE" || (version != 1 && version != 2 && version != 3 && version != 4 && version != 5)) return false;
     if (!(input >> key >> data.ash) || key != "ash" || data.ash < 0 || data.ash > 999999) return false;
     if (!(input >> key >> data.healthUpgrades) || key != "health_upgrades" || data.healthUpgrades < 0 || data.healthUpgrades > 5) return false;
     if (!(input >> key >> broken) || key != "prison_broken" || (broken != 0 && broken != 1)) return false;
@@ -32,6 +32,42 @@ bool SaveStore::ReadSingle(const std::string& path, SaveData& result) {
         if (!(input >> id) || id < 0 || id > 100000 || !unique.insert(id).second) return false;
         data.discovered.push_back(id);
     }
+    if (version >= 2) {
+        int defeated, seen;
+        if (!(input >> key >> defeated >> seen) || key != "gravebound" ||
+            (defeated != 0 && defeated != 1) || (seen != 0 && seen != 1) ||
+            (defeated == 1 && seen == 0)) return false;
+        data.graveboundDefeated = defeated != 0;
+        data.graveboundIntroSeen = seen != 0;
+    }
+    if (version >= 3) {
+        size_t slots;
+        if (!(input >> key >> slots) || key != "inventory" || slots > Inventory::CAPACITY) return false;
+        data.inventory.items.clear();
+        for (size_t i=0;i<slots;++i) {
+            ItemStack item;
+            if (!(input >> key >> item.id >> item.quantity) || key != "item") return false;
+            data.inventory.items.push_back(item);
+        }
+        if (!(input >> key >> data.inventory.equippedWeapon) || key != "equipped_weapon" ||
+            !data.inventory.IsValid()) return false;
+    }
+    if (version >= 4) {
+        size_t chests;
+        if (!(input >> key >> chests) || key != "chests" || chests > 1024) return false;
+        data.openedChests.clear();
+        for (size_t i=0;i<chests;++i) {
+            std::string id;
+            if (!(input >> key >> id) || key != "chest") return false;
+            data.openedChests.push_back(id);
+        }
+        if (!ValidOpenedChests(data.openedChests)) return false;
+    }
+    if (version >= 5) {
+        int defeated;
+        if (!(input >> key >> defeated) || key != "cathedral_knight" || (defeated!=0 && defeated!=1)) return false;
+        data.cathedralKnightDefeated=defeated!=0;
+    }
     if (input >> extra) return false;
     if (!input.eof()) return false;
     result = data;
@@ -39,6 +75,7 @@ bool SaveStore::ReadSingle(const std::string& path, SaveData& result) {
 }
 
 bool SaveStore::Write(const std::string& path, const SaveData& data) {
+    if (!data.inventory.IsValid() || !ValidOpenedChests(data.openedChests)) return false;
     namespace fs = std::filesystem;
     std::error_code error;
     const fs::path parent = fs::path(path).parent_path();
@@ -48,7 +85,7 @@ bool SaveStore::Write(const std::string& path, const SaveData& data) {
     {
         std::ofstream output(temporary, std::ios::trunc);
         if (!output) return false;
-        output << "ASHEN_HOLLOW_SAVE 1\n"
+        output << "ASHEN_HOLLOW_SAVE 5\n"
                << "ash " << data.ash << '\n'
                << "health_upgrades " << data.healthUpgrades << '\n'
                << "prison_broken " << (data.prisonBroken ? 1 : 0) << '\n'
@@ -57,6 +94,14 @@ bool SaveStore::Write(const std::string& path, const SaveData& data) {
                << "discovered " << data.discovered.size();
         for (int id : data.discovered) output << ' ' << id;
         output << '\n';
+        output << "gravebound " << (data.graveboundDefeated ? 1 : 0) << ' '
+               << (data.graveboundIntroSeen ? 1 : 0) << '\n';
+        output << "inventory " << data.inventory.items.size() << '\n';
+        for (const auto& item : data.inventory.items) output << "item " << item.id << ' ' << item.quantity << '\n';
+        output << "equipped_weapon " << data.inventory.equippedWeapon << '\n';
+        output << "chests " << data.openedChests.size() << '\n';
+        for (const auto& id : data.openedChests) output << "chest " << id << '\n';
+        output << "cathedral_knight " << (data.cathedralKnightDefeated?1:0) << '\n';
         output.flush();
         if (!output) return false;
         output.close();
@@ -71,3 +116,6 @@ bool SaveStore::Write(const std::string& path, const SaveData& data) {
     }
     return std::rename(temporary.c_str(), path.c_str()) == 0;
 }
+
+
+

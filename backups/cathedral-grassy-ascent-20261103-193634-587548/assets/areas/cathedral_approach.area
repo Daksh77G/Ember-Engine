@@ -1,0 +1,14 @@
+# WORLD_SKELETON_SECTION3
+name CATHEDRAL APPROACH
+width 2400
+outdoors 0
+background 37 39 53
+solid 0 620 2400 140
+platform 580 500 220 25
+platform 1330 480 260 25
+prop arch 200 299 190 321
+prop pillar 1760 328 44 292
+prop arch 2180 299 190 321
+# History: the old pilgrim road descended here toward the cathedral.
+# Later: broken stairs, flooded lower paths, environmental storytelling.
+# Connections live only in connections.txt.

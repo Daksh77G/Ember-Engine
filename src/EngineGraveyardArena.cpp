@@ -8,6 +8,14 @@ void Engine::ResetGraveyardArena(){
     graveboundCombat=GraveboundCombatState();
     graveyardArenaFocusActive=false;
     camera.ClearFocus();
+    if (currentRoom == 5 && graveboundDefeated) {
+        graveyardArenaTriggered = true;
+        graveyardIntroTime = 4.8f;
+        graveyardSkullAwake = true;
+        graveboundCombat.health = 0;
+        graveboundCombat.phase = GraveboundPhase::DEFEATED;
+        graveboundCombat.phaseTime = 3.0f;
+    }
 }
 
 void Engine::UpdateGraveyardArena(){
@@ -50,3 +58,6 @@ void Engine::RenderGraveyardArenaMarker(){
     SDL_RenderDrawLine(renderer,center-21,626,center-33,633);
     SDL_RenderDrawLine(renderer,center+5,621,center+19,617);
 }
+
+
+

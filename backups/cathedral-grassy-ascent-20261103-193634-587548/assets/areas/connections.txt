@@ -1,0 +1,32 @@
+# WORLD_CONNECTIONS_V1 - automatic and W/Up routes (section 3)
+# link id source target x y w h spawnX spawnY activation requirement transition marker
+link keep_to_corridors 0 1 1200 520 40 100 100 556 auto prison instant portal
+link corridors_to_keep 1 0 10 520 40 100 1100 556 auto none instant portal
+link corridors_to_sanctuary 1 2 3550 520 40 100 100 556 auto none instant portal
+link sanctuary_to_corridors 2 1 10 520 40 100 3400 556 auto none instant portal
+link sanctuary_to_courtyard 2 3 1750 520 40 100 100 556 auto none instant portal
+link courtyard_to_sanctuary 3 2 10 520 40 100 1600 556 auto none instant portal
+link courtyard_to_outskirts 3 4 2750 520 40 100 100 556 auto none instant portal
+link outskirts_to_courtyard 4 3 10 520 40 100 2600 556 auto none instant portal
+link outskirts_to_graveyard 4 5 3150 520 40 100 100 556 auto none instant portal
+link graveyard_to_outskirts 5 4 10 520 40 100 3000 556 auto none instant portal
+link graveyard_to_wilds 5 6 2750 520 40 100 100 556 auto gravebound instant portal
+link wilds_to_graveyard 6 5 10 520 40 100 2600 556 auto none instant portal
+link wilds_to_town 6 7 4740 0 70 720 260 556 auto none fade hidden
+link town_to_wilds 7 6 16 0 56 720 4300 556 auto none fade hidden
+
+# WORLD_SECTION2: explicit W/Up interactions; never automatic teleports.
+link town_to_mender_lodging 7 8 339 500 148 120 210 556 up none fade hidden
+link mender_lodging_to_town 8 7 32 500 200 120 381 556 up none fade hidden
+link town_to_old_storehouse 7 9 749 500 148 120 210 556 up none fade hidden
+link old_storehouse_to_town 9 7 32 500 200 120 791 556 up none fade hidden
+link town_to_wayfarer_room 7 10 1789 500 148 120 210 556 up none fade hidden
+link wayfarer_room_to_town 10 7 32 500 200 120 1831 556 up none fade hidden
+
+# WORLD_SECTION3: first region skeleton. All arrivals are clear of automatic exits.
+link town_to_cathedral_approach 7 20 3380 500 148 120 120 556 up none fade hidden
+link cathedral_approach_to_town 20 7 16 0 48 720 3300 556 auto none fade hidden
+link cathedral_approach_to_nave 20 21 2320 0 64 720 120 556 auto none fade hidden
+link cathedral_nave_to_approach 21 20 16 0 48 720 2200 556 auto none fade hidden
+link cathedral_nave_to_transept 21 22 2520 0 64 720 120 556 auto none fade hidden
+link cathedral_transept_to_nave 22 21 16 0 48 720 2400 556 auto none fade hidden

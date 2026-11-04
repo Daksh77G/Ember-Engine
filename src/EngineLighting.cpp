@@ -22,6 +22,7 @@ void Engine::RenderWorldContactShadows() {
     // Shade only solid, filled terrain: never paint rectangles behind transparent debris.
     SDL_SetRenderDrawBlendMode(renderer,SDL_BLENDMODE_BLEND);
     for (const SDL_Rect& solid : room.solids) {
+        if (room.naturalTerrain) continue;
         if (solid.w <= solid.h || solid.y >= 720) continue;
         const int x=static_cast<int>(solid.x-camera.GetX());
         if (x+solid.w<0 || x>1280) continue;
@@ -43,6 +44,9 @@ void Engine::RenderWorldContactShadows() {
             if (center>=surface.x && center<=surface.x+surface.w &&
                 surface.y>=feet-3.0f && surface.y<top) top=static_cast<float>(surface.y);
         }
+        float terrainTop=0;
+        if (TerrainSurfaceAt(room.terrain,center,terrainTop) &&
+            terrainTop>=feet-3.0f && terrainTop<top) top=terrainTop;
         if (top==std::numeric_limits<float>::max()) return;
         const float gap=std::max(0.0f,top-feet);
         if (gap>180.0f) return;
@@ -125,7 +129,9 @@ void Engine::RenderWorldLighting() {
     const SDL_Color ambient=currentRoom==5?SDL_Color{225,226,242,255}:
         room.outdoors?SDL_Color{236,241,248,255}:
         (currentRoom==2?SDL_Color{202,194,220,255}:SDL_Color{193,191,216,255});
-    lighting.Composite(renderer,camera.GetX(),frontend.clock,ambient,lights,room.platforms);
+    std::vector<SDL_Rect> occluders=room.platforms;
+    occluders.insert(occluders.end(),room.terrainOccluders.begin(),room.terrainOccluders.end());
+    lighting.Composite(renderer,camera.GetX(),frontend.clock,ambient,lights,occluders);
     lighting.Emissions(renderer,camera.GetX(),lights);
 
     if(lighting.Enabled()) {
@@ -147,3 +153,6 @@ void Engine::RenderWorldLighting() {
         SDL_SetRenderDrawBlendMode(renderer,SDL_BLENDMODE_NONE);
     }
 }
+
+
+

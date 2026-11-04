@@ -1,0 +1,16 @@
+# WORLD_CONNECTIONS_V1 — fixed automatic routes
+# link id source target x y w h spawnX spawnY activation requirement transition marker
+link keep_to_corridors 0 1 1200 520 40 100 100 556 auto prison instant portal
+link corridors_to_keep 1 0 10 520 40 100 1100 556 auto none instant portal
+link corridors_to_sanctuary 1 2 3550 520 40 100 100 556 auto none instant portal
+link sanctuary_to_corridors 2 1 10 520 40 100 3400 556 auto none instant portal
+link sanctuary_to_courtyard 2 3 1750 520 40 100 100 556 auto none instant portal
+link courtyard_to_sanctuary 3 2 10 520 40 100 1600 556 auto none instant portal
+link courtyard_to_outskirts 3 4 2750 520 40 100 100 556 auto none instant portal
+link outskirts_to_courtyard 4 3 10 520 40 100 2600 556 auto none instant portal
+link outskirts_to_graveyard 4 5 3150 520 40 100 100 556 auto none instant portal
+link graveyard_to_outskirts 5 4 10 520 40 100 3000 556 auto none instant portal
+link graveyard_to_wilds 5 6 2750 520 40 100 100 556 auto gravebound instant portal
+link wilds_to_graveyard 6 5 10 520 40 100 2600 556 auto none instant portal
+link wilds_to_town 6 7 4740 0 70 720 260 556 auto none fade hidden
+link town_to_wilds 7 6 16 0 56 720 4300 556 auto none fade hidden

@@ -1,0 +1,8 @@
+name THE ASHEN KEEP
+width 1280
+background 34 31 46
+platform 0 620 1280 100
+platform 0 0 40 720
+platform_intact 700 0 40 720
+platform_broken 700 0 36 260
+exit_open 1200 520 40 100 1 100 556

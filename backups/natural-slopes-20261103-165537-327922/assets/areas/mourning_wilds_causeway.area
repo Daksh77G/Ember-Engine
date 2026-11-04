@@ -1,0 +1,30 @@
+# MOURNING_WILDS_CAUSEWAY_V1
+name THE MOURNING WILDS
+width 3600
+outdoors 1
+background 43 52 59
+# Safe arrival, followed by two solid 80-pixel climbs.
+solid 0 620 480 140
+solid 480 540 420 220
+solid 900 460 380 300
+# Broken crossing: upper route has a 220-pixel gap.
+# Missing it lands you on this lower recovery floor.
+solid 1280 660 220 100
+platform 1340 570 140 25
+solid 1500 480 420 280
+# Broad descending terraces.
+solid 1920 550 280 210
+solid 2200 620 520 140
+# Optional upper overlook.
+platform 2240 500 240 25
+platform 2450 400 220 25
+# Final required climb and safe ending.
+solid 2720 540 380 220
+solid 3100 620 500 140
+shrine 2550 520 40 100
+prop rubble 165 522 140 98
+prop pillar 1840 188 44 292
+prop arch 3320 267 209 353
+prop lantern 3290 355 42 122
+# Return spawn is safely left of the graveyard forward exit.
+exit 10 520 40 100 5 2600 556

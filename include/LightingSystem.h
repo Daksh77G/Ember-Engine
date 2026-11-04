@@ -17,7 +17,8 @@ private:
     SDL_Texture* soft = nullptr;
     std::vector<unsigned char> pixels;
     std::vector<float> energy;
-    int width = 384, height = 180, quality = 1;
+    std::vector<float> visibilityScratch;
+    int width = 320, height = 150, quality = 1;
     bool enabled = true, available = false, dirty = true;
     float lastBuild = -1000.0f, mapOrigin = 0.0f;
     bool CreateMap(SDL_Renderer* renderer);
@@ -47,3 +48,6 @@ public:
                                const SDL_Rect& rect);
 };
 #endif
+
+
+

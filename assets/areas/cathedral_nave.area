@@ -1,0 +1,13 @@
+# WORLD_SKELETON_SECTION3
+name THE FLOODED NAVE
+width 2600
+outdoors 0
+background 31 37 52
+solid 0 620 2600 140
+platform 620 500 240 25
+platform 1820 480 260 25
+shrine 1200 520 40 100
+prop arch 1110 299 190 321
+prop pillar 350 328 44 292
+# Placeholder is intentionally dry: water, enemies and hazards come in a later pass.
+# Future: this becomes the region's central exploration/checkpoint room.

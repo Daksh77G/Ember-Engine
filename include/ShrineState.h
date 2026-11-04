@@ -4,6 +4,7 @@
 struct ShrineState {
     static constexpr float REST_DURATION = 1.25f;
     bool menuOpen = false;
+    bool controlsOpen = false;
     int selection = 0;
     bool resting = false;
     float remaining = 0.0f;

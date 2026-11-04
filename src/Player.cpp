@@ -4,6 +4,7 @@
 // POLISH_A: actions share vertical physics; jump assistance never adds a midair jump.
 void Player::UpdateMovement(double deltaTime) {
     const float dt = std::max(0.0f, static_cast<float>(deltaTime));
+    attackCooldownRemaining = std::max(0.0f,attackCooldownRemaining-dt);
     if (isGrounded) coyoteTimer = COYOTE_TIME;
     else coyoteTimer = std::max(0.0f, coyoteTimer - dt);
     jumpBufferTimer = std::max(0.0f, jumpBufferTimer - dt);
@@ -61,36 +62,19 @@ void Player::UpdateAnimation(double deltaTime) {
 }
 
 bool Player::StartAttack() {
-    if (currentState != PlayerState::IDLE || stamina < 20.0f) {
-        return false;
-    }
-
-    stamina -= 20.0f;
-    currentState = PlayerState::ATTACKING;
-    stateTimer = 0.15f;
-    isAttackActive = true;
-
-    return true;
+    const auto stats=GetWeaponCombatStats(equippedWeapon);
+    if(currentState!=PlayerState::IDLE||attackCooldownRemaining>0.0001f||stamina<stats.staminaCost)return false;
+    attackWeapon=equippedWeapon;stamina-=stats.staminaCost;
+    currentState=PlayerState::ATTACKING;stateTimer=stats.attackDuration;isAttackActive=true;
+    attackCooldownRemaining=stats.cooldown;attackCooldownDuration=stats.cooldown;
+    UpdateAttack(0.0);return true;
 }
 
 void Player::UpdateAttack(double deltaTime) {
-    stateTimer -= static_cast<float>(deltaTime);
-
-    if (facingDirection == 1) {
-        attackHitbox = {
-            static_cast<int>(x + SIZE),
-            static_cast<int>(y + 8),
-            70,
-            48
-        };
-    } else {
-        attackHitbox = {
-            static_cast<int>(x - 70),
-            static_cast<int>(y + 8),
-            70,
-            48
-        };
-    }
+    stateTimer-=static_cast<float>(deltaTime);
+    const auto stats=GetWeaponCombatStats(attackWeapon);
+    attackHitbox={static_cast<int>(facingDirection==1?x+SIZE:x-stats.reach),
+        static_cast<int>(y+8),stats.reach,48};
 }
 
 void Player::FinishAttack() {
@@ -135,6 +119,8 @@ void Player::CancelHealing() {
         currentState = PlayerState::IDLE;
     }
 }
+
+
 
 
 

@@ -17,14 +17,14 @@ void LightingSystem::Free() {
     if (map) SDL_DestroyTexture(map);
     if (soft) SDL_DestroyTexture(soft);
     map = nullptr; soft = nullptr; available = false; dirty = true;
-    pixels.clear(); energy.clear();
+    pixels.clear(); energy.clear(); visibilityScratch.clear();
 }
 
 bool LightingSystem::CreateMap(SDL_Renderer* renderer) {
     if (map) SDL_DestroyTexture(map);
     map = nullptr; available = false;
-    width = quality == 0 ? 256 : (quality == 1 ? 384 : 512);
-    height = quality == 0 ? 120 : (quality == 1 ? 180 : 240);
+    width = quality == 0 ? 192 : (quality == 1 ? 320 : 384);
+    height = quality == 0 ? 90 : (quality == 1 ? 150 : 180);
     map = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32,
         SDL_TEXTUREACCESS_STREAMING, width, height);
     if (!map) return false;
@@ -65,7 +65,7 @@ bool LightingSystem::Initialize(SDL_Renderer* renderer) {
 #endif
     }
     const bool ok = CreateMap(renderer);
-    std::cout << (ok ? "Lighting initialized: medium lightmap, terrain occlusion."
+    std::cout << (ok ? "Lighting optimized: Medium coarse shadows; F6 Low disables shadow rays."
                       : "Lighting texture unsupported: keeping unlit rendering.") << std::endl;
     return ok;
 }
@@ -101,80 +101,98 @@ void LightingSystem::Rebuild(float cameraX, float time, SDL_Color ambient,
     mapOrigin = cameraX - MARGIN;
     const float stepX = static_cast<float>(MAP_WORLD_WIDTH) / width;
     const float stepY = static_cast<float>(MAP_WORLD_HEIGHT) / height;
-    for (int y = 0; y < height; ++y) {
-        const float shade = 1.0f - 0.035f * y / height;
-        for (int x = 0; x < width; ++x) {
-            const size_t i = static_cast<size_t>(y * width + x) * 3;
-            energy[i] = ambient.r * shade;
-            energy[i+1] = ambient.g * shade;
-            energy[i+2] = ambient.b * shade;
+    for (int y=0;y<height;++y) {
+        const float shade=1.0f-0.035f*y/height;
+        for(int x=0;x<width;++x) {
+            const size_t i=static_cast<size_t>(y*width+x)*3;
+            energy[i]=ambient.r*shade;energy[i+1]=ambient.g*shade;energy[i+2]=ambient.b*shade;
         }
     }
-    const int samples = quality == 0 ? 1 : (quality == 1 ? 3 : 5);
-    const float offsets[5][2] = {{0,0},{-7,3},{7,-3},{-11,-4},{11,4}};
-    for (const WorldLight& light : lights) {
-        if (light.radius <= 0.0f || light.strength <= 0.0f) continue;
-        const int x0 = std::clamp(static_cast<int>((light.x-light.radius-mapOrigin)/stepX),0,width);
-        const int x1 = std::clamp(static_cast<int>((light.x+light.radius-mapOrigin)/stepX)+1,0,width);
-        const int y0 = std::clamp(static_cast<int>((light.y-light.radius)/stepY),0,height);
-        const int y1 = std::clamp(static_cast<int>((light.y+light.radius)/stepY)+1,0,height);
+    // PERFORMANCE_V2: cast shadow rays on a coarse grid, never for each lightmap pixel.
+    // Low retains colored lighting and halos but skips geometric ray tests entirely.
+    const int stride=quality==2?3:4;
+    const int samples=quality==2?3:1;
+    const float offsets[3][2]={{0,0},{-7,3},{7,-3}};
+    for(const WorldLight& light:lights) {
+        if(light.radius<=0||light.strength<=0)continue;
+        const int x0=std::clamp(static_cast<int>((light.x-light.radius-mapOrigin)/stepX),0,width);
+        const int x1=std::clamp(static_cast<int>((light.x+light.radius-mapOrigin)/stepX)+1,0,width);
+        const int y0=std::clamp(static_cast<int>((light.y-light.radius)/stepY),0,height);
+        const int y1=std::clamp(static_cast<int>((light.y+light.radius)/stepY)+1,0,height);
+        if(x1<=x0||y1<=y0)continue;
         std::vector<SDL_Rect> blockers;
-        if (light.shadows) {
-            for (const SDL_Rect& rect : occluders) {
-                if (rect.x < light.x+light.radius && rect.x+rect.w > light.x-light.radius &&
-                    rect.y < light.y+light.radius && rect.y+rect.h > light.y-light.radius &&
-                    !Inside(light.x,light.y,rect)) blockers.push_back(rect);
+        if(quality>0&&light.shadows) {
+            for(const SDL_Rect& rect:occluders) {
+                if(rect.x<light.x+light.radius&&rect.x+rect.w>light.x-light.radius&&
+                   rect.y<light.y+light.radius&&rect.y+rect.h>light.y-light.radius&&
+                   !Inside(light.x,light.y,rect))blockers.push_back(rect);
             }
         }
-        const float inverseRadiusSquared = 1.0f / (light.radius*light.radius);
-        for (int y = y0; y < y1; ++y) {
-            const float worldY = (y+0.5f)*stepY;
-            for (int x = x0; x < x1; ++x) {
-                const float worldX = mapOrigin+(x+0.5f)*stepX;
-                const float dx=worldX-light.x, dy=worldY-light.y;
-                const float radial = 1.0f-(dx*dx+dy*dy)*inverseRadiusSquared;
-                if (radial <= 0.0f) continue;
-                float visibility = 1.0f;
-                if (!blockers.empty()) {
-                    int visible = 0;
-                    for (int sample=0;sample<samples;++sample) {
+        int gridW=0,gridH=0;
+        if(!blockers.empty()) {
+            gridW=(x1-x0+stride-1)/stride+1;
+            gridH=(y1-y0+stride-1)/stride+1;
+            visibilityScratch.resize(static_cast<size_t>(gridW)*gridH);
+            for(int gy=0;gy<gridH;++gy) {
+                const float worldY=(y0+gy*stride+0.5f)*stepY;
+                for(int gx=0;gx<gridW;++gx) {
+                    const float worldX=mapOrigin+(x0+gx*stride+0.5f)*stepX;
+                    int visible=0;
+                    for(int sample=0;sample<samples;++sample) {
                         bool blocked=false;
-                        for (const SDL_Rect& rect : blockers) {
-                            if (SegmentBlocked(light.x+offsets[sample][0],
-                                light.y+offsets[sample][1],worldX,worldY,rect)) {
-                                blocked=true; break;
+                        for(const SDL_Rect& rect:blockers) {
+                            if(SegmentBlocked(light.x+offsets[sample][0],light.y+offsets[sample][1],worldX,worldY,rect)) {
+                                blocked=true;break;
                             }
                         }
-                        if (!blocked) ++visible;
+                        if(!blocked)++visible;
                     }
-                    visibility=static_cast<float>(visible)/samples;
+                    visibilityScratch[static_cast<size_t>(gy)*gridW+gx]=static_cast<float>(visible)/samples;
+                }
+            }
+        }
+        const float inverseRadiusSquared=1.0f/(light.radius*light.radius);
+        for(int y=y0;y<y1;++y) {
+            const float worldY=(y+0.5f)*stepY;
+            const float dy=worldY-light.y;
+            const int gy=(y-y0)/stride;
+            const float fy=static_cast<float>((y-y0)%stride)/stride;
+            for(int x=x0;x<x1;++x) {
+                const float dx=mapOrigin+(x+0.5f)*stepX-light.x;
+                const float radial=1.0f-(dx*dx+dy*dy)*inverseRadiusSquared;
+                if(radial<=0)continue;
+                float visibility=1.0f;
+                if(gridW>0) {
+                    const int gx=(x-x0)/stride;
+                    const float fx=static_cast<float>((x-x0)%stride)/stride;
+                    const size_t i=static_cast<size_t>(gy)*gridW+gx;
+                    const float a=visibilityScratch[i]*(1-fx)+visibilityScratch[i+1]*fx;
+                    const float b=visibilityScratch[i+gridW]*(1-fx)+visibilityScratch[i+gridW+1]*fx;
+                    visibility=a*(1-fy)+b*fy;
                 }
                 const float amount=radial*radial*light.strength*visibility;
                 const size_t i=static_cast<size_t>(y*width+x)*3;
-                energy[i]+=light.color.r*amount;
-                energy[i+1]+=light.color.g*amount;
-                energy[i+2]+=light.color.b*amount;
+                energy[i]+=light.color.r*amount;energy[i+1]+=light.color.g*amount;energy[i+2]+=light.color.b*amount;
             }
         }
     }
-    for (size_t p=0;p<static_cast<size_t>(width)*height;++p) {
-        pixels[p*4]=static_cast<unsigned char>(std::clamp(energy[p*3],0.0f,255.0f));
-        pixels[p*4+1]=static_cast<unsigned char>(std::clamp(energy[p*3+1],0.0f,255.0f));
-        pixels[p*4+2]=static_cast<unsigned char>(std::clamp(energy[p*3+2],0.0f,255.0f));
-        pixels[p*4+3]=255;
+    for(size_t i=0;i<static_cast<size_t>(width)*height;++i) {
+        pixels[i*4]=static_cast<unsigned char>(std::clamp(energy[i*3],0.0f,255.0f));
+        pixels[i*4+1]=static_cast<unsigned char>(std::clamp(energy[i*3+1],0.0f,255.0f));
+        pixels[i*4+2]=static_cast<unsigned char>(std::clamp(energy[i*3+2],0.0f,255.0f));
+        pixels[i*4+3]=255;
     }
-    if (SDL_UpdateTexture(map,nullptr,pixels.data(),width*4)<0) {
-        available=false;
-        std::cerr << "Lightmap upload failed; lighting disabled for this session." << std::endl;
+    if(SDL_UpdateTexture(map,nullptr,pixels.data(),width*4)<0) {
+        available=false;std::cerr<<"Lightmap upload failed; lighting disabled for this session."<<std::endl;
     }
-    lastBuild=time; dirty=false;
+    lastBuild=time;dirty=false;
 }
 
 void LightingSystem::Composite(SDL_Renderer* renderer,float cameraX,float time,
                               SDL_Color ambient,const std::vector<WorldLight>& lights,
                               const std::vector<SDL_Rect>& occluders) {
     if (!enabled || !available || !map) return;
-    const float interval=1.0f/(quality==0?15.0f:(quality==1?24.0f:30.0f));
+    const float interval=1.0f/(quality==0?8.0f:(quality==1?12.0f:20.0f));
     if (dirty || time<lastBuild || time-lastBuild>=interval ||
         std::abs((mapOrigin+MARGIN)-cameraX)>90.0f) Rebuild(cameraX,time,ambient,lights,occluders);
     if (!available) return;
@@ -213,3 +231,6 @@ void LightingSystem::ContactShadow(SDL_Renderer* renderer,const SDL_Rect& bounds
         SDL_SetTextureAlphaMod(soft,255);
     }
 }
+
+
+

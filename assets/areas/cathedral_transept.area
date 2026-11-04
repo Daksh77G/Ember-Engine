@@ -1,0 +1,12 @@
+# WORLD_SKELETON_SECTION3
+name THE VESPER TRANSEPT
+width 2200
+outdoors 0
+background 38 32 49
+solid 0 620 2200 140
+platform 880 490 260 25
+# This physical seal is visible in the marker pass and cannot be jumped from the floor.
+solid 2090 380 34 240
+prop arch 190 299 190 321
+# Future onward region is NOT registered as a live destination yet.
+# Later: progression gate, new region connection, and a return shortcut.

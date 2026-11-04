@@ -1,0 +1,34 @@
+# NATURAL_SLOPES_V1
+name THE MOURNING WILDS
+width 3600
+outdoors 1
+terrain_style natural
+background 43 52 59
+# x0 y0 x1 y1 bottom: shared smooth terrain for rendering and collision.
+terrain 0 620 320 620 760
+terrain 320 620 640 540 760
+terrain 640 540 800 540 760
+terrain 800 540 1120 460 760
+terrain 1120 460 1240 460 760
+terrain 1240 460 1640 640 760
+terrain 1640 640 1720 640 760
+terrain 1720 640 2040 540 760
+terrain 2040 540 2320 620 760
+# Flat checkpoint pad: original shrine and saved positions remain at y=620.
+terrain 2320 620 2680 620 760
+terrain 2680 620 3000 540 760
+terrain 3000 540 3140 540 760
+terrain 3140 540 3460 620 760
+terrain 3460 620 3600 620 760
+solid 2320 620 360 140
+# Optional jumping routes above the continuous valley path.
+platform 1380 390 220 25
+platform 1680 390 200 25
+platform 2280 500 240 25
+platform 2460 400 220 25
+shrine 2550 520 40 100
+prop rubble 165 522 140 98
+prop pillar 1160 168 44 292
+prop arch 3470 414 122 206
+prop lantern 3440 450 30 87
+exit 10 520 40 100 5 2600 556

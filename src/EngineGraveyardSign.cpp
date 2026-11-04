@@ -30,13 +30,17 @@ void Box(SDL_Renderer* r,int x,int y,int w,int h,SDL_Color color){
 }
 void Text(SDL_Renderer* renderer,const std::string& text,int x,int y,int scale,SDL_Color color){
     SDL_SetRenderDrawColor(renderer,color.r,color.g,color.b,color.a);
+    static const unsigned char digits[10][7]={{14,17,19,21,25,17,14},{4,12,4,4,4,4,14},{14,17,1,2,4,8,31},{30,1,1,14,1,1,30},{2,6,10,18,31,2,2},{31,16,16,30,1,1,30},{14,16,16,30,17,17,14},{31,1,2,4,8,8,8},{14,17,17,14,17,17,14},{14,17,17,15,1,1,14}};
     static const unsigned char period[7]={0,0,0,0,0,0,4};
+    static const unsigned char question[7]={14,17,1,2,4,0,4};
     static const unsigned char slash[7]={1,2,2,4,8,8,16};
     for(size_t i=0;i<text.size();++i){
         const char c=text[i];const unsigned char* glyph=nullptr;
         if(c>='A'&&c<='Z')glyph=Upper[c-'A'];
         else if(c>='a'&&c<='z')glyph=Lower[c-'a'];
+        else if(c>='0'&&c<='9')glyph=digits[c-'0'];
         else if(c=='.')glyph=period;
+        else if(c=='?')glyph=question;
         else if(c=='/')glyph=slash;
         if(!glyph)continue;
         for(int row=0;row<7;++row)for(int col=0;col<5;++col){
@@ -52,6 +56,10 @@ void CenterText(SDL_Renderer* r,const std::string& text,int y,int scale,SDL_Colo
     const int width=static_cast<int>(text.size())*6*scale-scale;
     Text(r,text,(1280-width)/2,y,scale,color);
 }
+}
+
+void DrawNarrativeText(SDL_Renderer* renderer,const std::string& text,int x,int y,int scale,SDL_Color color) {
+    Text(renderer,text,x,y,scale,color);
 }
 
 bool Engine::CanReadGraveyardSign() const {

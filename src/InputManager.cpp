@@ -42,7 +42,7 @@ void InputManager::ProcessEvents(Player& player, bool& isRunning,
                     }
                     break;
 
-                case SDLK_h:
+                case SDLK_q:
                     player.StartHealing();
                     break;
             }
@@ -60,7 +60,7 @@ void InputManager::ProcessEvents(Player& player, bool& isRunning,
                     player.moveRight = false;
                     break;
 
-                case SDLK_h:
+                case SDLK_q:
                     player.CancelHealing();
                     break;
             }

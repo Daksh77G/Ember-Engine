@@ -22,7 +22,7 @@ prop pillar 1450 235 58 385
 prop banner 1495 282 47 194
 prop arch 2920 267 209 353
 # End of the current chapter route; boss gate comes later.
-exit 10 520 40 100 3 2600 556
 
 # Graveyard connection
-exit 3150 520 40 100 5 100 556
+
+

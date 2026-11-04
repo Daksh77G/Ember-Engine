@@ -13,12 +13,16 @@ void EnemyManager::Spawn(float x, float y, int width, int height,
 
 void EnemyManager::UpdateAI(double deltaTime,
                             const std::vector<SDL_Rect>& platforms,
-                            float playerX, float playerY, int playerWidth) {
+                            float playerX, float playerY, int playerWidth,
+                            const std::vector<TerrainSegment>& terrain) {
     for (auto& enemy : enemies) {
-        enemy->UpdateWithAI(deltaTime, platforms, playerX, playerY, playerWidth);
+        enemy->UpdateWithAI(deltaTime, platforms, playerX, playerY, playerWidth, terrain);
     }
 }
 
 std::vector<std::unique_ptr<Enemy>>& EnemyManager::GetEnemies() {
     return enemies;
 }
+
+
+

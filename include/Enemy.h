@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include <vector>
+#include "Terrain.h"
 
 enum class EnemyAttackPhase { READY, WINDUP, ACTIVE, RECOVERY };
 
@@ -48,9 +49,14 @@ private:
         }
     }
 
-    bool HasGroundAhead(float nextX, const std::vector<SDL_Rect>& platforms) const {
+    bool HasGroundAhead(float nextX, const std::vector<SDL_Rect>& platforms,
+                        const std::vector<TerrainSegment>& terrain) const {
         const float probeX = direction == 1 ? nextX + width + 4.0f : nextX - 4.0f;
         const float feet = y + height;
+        float top=0;
+        if (TerrainSurfaceAt(terrain,probeX,top) &&
+            TerrainContinuousBetween(terrain,x+width/2.0f,probeX) &&
+            std::abs(top-feet)<=std::abs(probeX-(x+width/2.0f))+4.0f) return true;
         for (const SDL_Rect& platform : platforms) {
             if (probeX >= platform.x && probeX <= platform.x + platform.w &&
                 platform.y >= feet - 2.0f && platform.y <= feet + 24.0f) return true;
@@ -70,10 +76,16 @@ public:
 
     void UpdateWithAI(double deltaTime,
                       const std::vector<SDL_Rect>& platforms,
-                      float playerX, float playerY, int playerWidth) {
+                      float playerX, float playerY, int playerWidth,
+                      const std::vector<TerrainSegment>& terrain = {}) {
         const float dt = static_cast<float>(deltaTime);
         hitFlashTimer = std::max(0.0f, hitFlashTimer - dt);
+        const float oldX=x,oldY=y;
+        const bool oldGrounded=isGrounded;
         ApplyGravity(deltaTime, platforms);
+        ResolveTerrainFeet(terrain,x,y,velocityY,isGrounded,width,height,oldX,oldY,oldGrounded);
+        const float beforeMoveX=x,beforeMoveY=y;
+        const bool beforeMoveGrounded=isGrounded;
 
         // Facing and movement stay locked during a committed attack.
         if (attackPhase != EnemyAttackPhase::READY) {
@@ -113,14 +125,16 @@ public:
                 return;
             }
             const float nextX = x + direction * speed * 1.8f * dt;
-            if (!isGrounded || HasGroundAhead(nextX, platforms)) x = nextX;
+            if (!isGrounded || HasGroundAhead(nextX, platforms, terrain)) x = nextX;
         } else {
             const float nextX = x + direction * speed * dt;
-            if (!isGrounded || HasGroundAhead(nextX, platforms)) x = nextX;
+            if (!isGrounded || HasGroundAhead(nextX, platforms, terrain)) x = nextX;
             else direction = -direction;
             if (x < startX) { x = startX; direction = 1; }
             if (x > endX) { x = endX; direction = -1; }
         }
+        ResolveTerrainFeet(terrain,x,y,velocityY,isGrounded,width,height,
+            beforeMoveX,beforeMoveY,beforeMoveGrounded);
     }
 
     void Update(double) override {}
@@ -156,6 +170,9 @@ public:
     float GetHitFlashTimer() const { return hitFlashTimer; }
 };
 #endif
+
+
+
 
 
 

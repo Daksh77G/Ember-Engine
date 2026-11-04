@@ -1,0 +1,17 @@
+ASHEN_HOLLOW_SAVE 4
+ash 80
+health_upgrades 3
+prison_broken 1
+checkpoint 7 1509.2 556
+discovered 14 0 1 2 3 4 5 6 7 8 9 10 20 21 22
+gravebound 1 1
+inventory 4
+item worn_iron_sword 1
+item old_watch_token 1
+item faded_cloth 4
+item iron_scrap 3
+equipped_weapon worn_iron_sword
+chests 3
+chest mender_lodging_chest
+chest old_storehouse_chest
+chest wayfarer_room_chest

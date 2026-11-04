@@ -8,8 +8,12 @@
 
 void Engine::Update(double deltaTime) {
     const bool frontendBlocked = UpdateFrontend(deltaTime);
-    UpdatePolish(deltaTime, !frontendBlocked && !shrineState.menuOpen && !graveyardSignOpen && !IsGraveyardIntroActive());
-    if (frontendBlocked || graveyardSignOpen) return;
+    if (!frontendBlocked && townGateTransitionActive) {
+        UpdateTownGateTransition(deltaTime);
+        return;
+    }
+    UpdatePolish(deltaTime, !frontendBlocked && !shrineState.menuOpen && !graveyardSignOpen && !gravekeeperDialogueOpen && !townDialogueOpen && !inventoryOpen && !IsGraveyardIntroActive());
+    if (frontendBlocked || graveyardSignOpen || gravekeeperDialogueOpen || townDialogueOpen || inventoryOpen) return;
     if (IsGraveyardIntroActive()) { AdvanceGraveyardIntro(deltaTime); return; }
     // Avoid a large simulation leap after a stalled frame; frontend fades use real time.
     deltaTime = std::clamp(deltaTime, 0.0, 0.05);
@@ -34,7 +38,10 @@ void Engine::Update(double deltaTime) {
         areaTitleCardTimer -= (float)deltaTime;
     }
 
+    const float normalMovementSpeed = player.speed;
+    if (IsPlayerInCausewayWater()) player.speed *= 0.45f;
     player.UpdateMovement(deltaTime);
+    player.speed = normalMovementSpeed;
 
     if (player.currentState == PlayerState::ATTACKING) {
         player.UpdateAttack(deltaTime);
@@ -59,7 +66,7 @@ void Engine::Update(double deltaTime) {
                 prisonDoorRect.w,
                 prisonDoorRect.h
             )) {
-                prisonDoorHP--;
+                prisonDoorHP-=player.GetAttackDamage();
                 hasHitDoorThisSwing = true;
 
                 std::cout << "CLANG! Prison bar HP: " << prisonDoorHP << std::endl;
@@ -116,6 +123,9 @@ void Engine::Update(double deltaTime) {
     // Solid terrain and one-way ledges are resolved separately.
     if (ResolvePlayerPlatforms(previousX, previousY)) return;
     player.TryBufferedJump();
+    UpdateTownResidents(deltaTime);
+    UpdateTownEntrance();
+    UpdateCausewayWater(deltaTime);
     UpdateGraveyardArena();
 
     camera.Follow(player.x, Player::SIZE, 1280, room.width);
@@ -124,6 +134,7 @@ void Engine::Update(double deltaTime) {
 
     for (size_t dIndex = 0; dIndex < doors.size(); ++dIndex) {
         Door door = doors[dIndex];
+        if (!door.drawMarker) continue;
         if ((rand() % 100) < 40) {
             float pY = (float)(door.hitbox.y + (rand() % door.hitbox.h));
             float pVX = (door.hitbox.x > 1000) ? -350.0f - (rand() % 150) : 350.0f + (rand() % 150);
@@ -135,6 +146,10 @@ void Engine::Update(double deltaTime) {
     for (size_t dIndex = 0; dIndex < doors.size(); ++dIndex) {
         Door door = doors[dIndex];
         if (Collision::Check(player.x, player.y, Player::SIZE, Player::SIZE, (float)(door.hitbox.x), (float)(door.hitbox.y), door.hitbox.w, door.hitbox.h)) {
+            if (door.fade) {
+                BeginTownGateTransition(door);
+                return;
+            }
             LoadRoom(door.targetRoom);
             if (currentRoom != door.targetRoom) return;
             player.x = door.spawnPlayerX;
@@ -151,10 +166,11 @@ void Engine::Update(double deltaTime) {
     }
 
     enemyManager.UpdateAI(
-    deltaTime, room.platforms, player.x, player.y, Player::SIZE
+    deltaTime, room.platforms, player.x, player.y, Player::SIZE, room.terrain
 );
 
 if (UpdateGraveboundCombat(deltaTime)) return;
+if (UpdateCathedralKnight(deltaTime)) return;
 
 auto& enemies = enemyManager.GetEnemies();
 
@@ -171,7 +187,7 @@ for (size_t i = 0; i < enemies.size(); ) {
         hitEnemiesThisSwing.insert(enemy);
         player.soulEnergy = std::min(
             Player::MAX_SOUL, player.soulEnergy + 34.0f);
-        const int remainingHP = enemy->Damage(1);
+        const int remainingHP = enemy->Damage(player.GetAttackDamage());
         enemy->RegisterHitFeedback();
         for (int p = 0; p < (remainingHP <= 0 ? 15 : 5); ++p) {
             particles.push_back(Particle(
@@ -269,6 +285,11 @@ SDL_Delay(TARGET_FPS_MS - frameTicks);
 Clean();
 }
 void Engine::Stop() { isRunning = false; }
+
+
+
+
+
 
 
 

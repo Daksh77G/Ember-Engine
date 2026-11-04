@@ -18,6 +18,7 @@ void Engine::TryOpenShrineMenu() {
     player.coyoteTimer = 0.0f;
     shrineState.menuOpen = true;
     shrineState.selection = 0;
+    shrineState.controlsOpen = false;
     shrineState.restX = player.x;
     shrineState.restY = player.y;
     shrineState.message.clear();
@@ -31,6 +32,10 @@ void Engine::TryOpenShrineMenu() {
 
 void Engine::HandleShrineMenuKey(SDL_Keycode key) {
     if (!shrineState.menuOpen || shrineState.resting) return;
+    if (shrineState.controlsOpen) {
+        if (key == SDLK_ESCAPE || key == SDLK_r || key == SDLK_RETURN || key == SDLK_KP_ENTER) shrineState.controlsOpen = false;
+        return;
+    }
     if (key == SDLK_ESCAPE || key == SDLK_r) {
         shrineState.menuOpen = false;
         player.moveLeft = false;
@@ -38,9 +43,9 @@ void Engine::HandleShrineMenuKey(SDL_Keycode key) {
         return;
     }
     if (key == SDLK_w || key == SDLK_UP) {
-        shrineState.selection = (shrineState.selection + 2) % 3;
+        shrineState.selection = (shrineState.selection + 4) % 5;
     } else if (key == SDLK_s || key == SDLK_DOWN) {
-        shrineState.selection = (shrineState.selection + 1) % 3;
+        shrineState.selection = (shrineState.selection + 1) % 5;
     } else if (key == SDLK_RETURN || key == SDLK_KP_ENTER) {
         if (shrineState.selection == 0) {
             shrineState.resting = true;
@@ -59,6 +64,11 @@ void Engine::HandleShrineMenuKey(SDL_Keycode key) {
                     ? "MAX HEALTH INCREASED - SAVED" : "UPGRADED - SAVE FAILED";
             }
             shrineState.messageTimer = 2.5f;
+        } else if (shrineState.selection == 2) {
+            shrineState.message = SaveGame() ? "PROGRESS SAVED" : "SAVE FAILED";
+            shrineState.messageTimer = 2.5f;
+        } else if (shrineState.selection == 3) {
+            shrineState.controlsOpen = true;
         } else {
             shrineState.menuOpen = false;
             player.moveLeft = false;
@@ -121,6 +131,8 @@ void Engine::RespawnAtCheckpoint() {
     player.currentState = PlayerState::IDLE;
     player.stateTimer = 0.0f;
     player.healChannelTimer = 0.0f;
+    player.attackCooldownRemaining = 0.0f;
+    player.attackCooldownDuration = 0.0f;
     player.isAttackActive = false;
     player.isGrounded = false;
     player.moveLeft = false;

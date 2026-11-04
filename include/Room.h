@@ -3,12 +3,10 @@
 #include <SDL2/SDL.h>
 #include <string>
 #include <vector>
+#include "Terrain.h"
+#include "WorldConnections.h"
 
-struct AreaExit {
-    SDL_Rect hitbox;
-    int targetRoom;
-    float spawnX, spawnY;
-};
+using AreaExit = WorldConnection;
 struct AreaEnemy {
     float x, y;
     int width, height;
@@ -27,6 +25,9 @@ public:
     SDL_Color background = {34, 31, 46, 255};
     std::vector<SDL_Rect> platforms;
     std::vector<SDL_Rect> solids;
+    std::vector<TerrainSegment> terrain;
+    std::vector<SDL_Rect> terrainOccluders;
+    bool naturalTerrain = false;
     std::vector<AreaProp> props;
     std::vector<AreaExit> exits;
     std::vector<AreaEnemy> enemySpawns;
@@ -37,6 +38,11 @@ public:
     bool Load(int roomID, bool prisonDoorBroken);
 };
 #endif
+
+
+
+
+
 
 
 

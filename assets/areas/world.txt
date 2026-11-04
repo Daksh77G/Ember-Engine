@@ -6,3 +6,17 @@
 
 4 ashen_outskirts.area
 5 hollow_graveyard.area
+6 mourning_wilds_causeway.area
+
+7 town_interior.area
+
+8 mender_lodging.area
+9 old_storehouse.area
+10 wayfarer_room.area
+
+
+
+# World skeleton: Sunken Cathedral
+20 cathedral_approach.area
+21 cathedral_nave.area
+22 cathedral_transept.area

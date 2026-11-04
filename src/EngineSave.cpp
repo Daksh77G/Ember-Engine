@@ -5,6 +5,7 @@
 namespace { const char* SAVE_PATH = "saves/slot1.sav"; }
 
 bool Engine::ValidateSaveWorld(const SaveData& data) {
+    if (!data.inventory.IsValid() || !ValidOpenedChests(data.openedChests)) return false;
     Room check;
     const int target = data.checkpointRoom >= 0 ? data.checkpointRoom : 0;
     if (!check.Load(target, data.prisonBroken)) return false;
@@ -56,9 +57,14 @@ void Engine::RefreshContinue() {
 bool Engine::SaveGame() {
     if (!frontend.sessionStarted) return true;
     SaveData data;
+    data.inventory = inventory;
+    data.openedChests.assign(openedChests.begin(),openedChests.end());
     data.ash = progression.ash;
     data.healthUpgrades = progression.healthUpgrades;
     data.prisonBroken = isPrisonDoorBroken;
+    data.graveboundDefeated = graveboundDefeated;
+    data.cathedralKnightDefeated = cathedralKnightDefeated;
+    data.graveboundIntroSeen = graveboundIntroSeen;
     data.checkpointRoom = shrineState.checkpointRoom;
     data.checkpointX = shrineState.checkpointX;
     data.checkpointY = shrineState.checkpointY;
@@ -79,6 +85,10 @@ bool Engine::SaveGame() {
 bool Engine::StartSession(const SaveData& data) {
     if (!ValidateSaveWorld(data)) return false;
     player = Player();
+    inventory = data.inventory;
+    openedChests = std::set<std::string>(data.openedChests.begin(),data.openedChests.end());
+    inventoryOpen = false;
+    SyncInventoryWeapon();
     progression = Progression();
     shrineState = ShrineState();
     progression.ash = data.ash;
@@ -86,6 +96,9 @@ bool Engine::StartSession(const SaveData& data) {
     player.maxHealth = Player::MAX_HEALTH + progression.healthUpgrades;
     player.health = player.maxHealth;
     isPrisonDoorBroken = data.prisonBroken;
+    graveboundDefeated = data.graveboundDefeated;
+    cathedralKnightDefeated = data.cathedralKnightDefeated;
+    graveboundIntroSeen = data.graveboundIntroSeen;
     prisonDoorHP = isPrisonDoorBroken ? 0 : 3;
     isShrineActivated = data.checkpointRoom >= 0;
     shrineState.checkpointRoom = data.checkpointRoom;
@@ -107,5 +120,9 @@ bool Engine::StartSession(const SaveData& data) {
     hitEnemiesThisSwing.clear();
     camera.SnapTo(player.x, Player::SIZE, 1280, room.width);
     frontend.sessionStarted = true;
+    if(cathedralKnightDefeated) ClaimVesperGreatsword(false);
     return true;
 }
+
+
+

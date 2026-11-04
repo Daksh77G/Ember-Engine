@@ -18,9 +18,13 @@ public:
 
     void UpdateAI(double deltaTime,
                   const std::vector<SDL_Rect>& platforms,
-                  float playerX, float playerY, int playerWidth);
+                  float playerX, float playerY, int playerWidth,
+                  const std::vector<TerrainSegment>& terrain = {});
 
     std::vector<std::unique_ptr<Enemy>>& GetEnemies();
 };
 
 #endif
+
+
+

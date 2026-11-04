@@ -1,0 +1,8 @@
+# ID  filename
+0 ashen_keep.area
+1 forgotten_corridors.area
+2 ember_sanctuary.area
+3 overgrown_courtyard.area
+
+4 ashen_outskirts.area
+5 hollow_graveyard.area

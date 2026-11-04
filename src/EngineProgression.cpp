@@ -13,6 +13,7 @@ void Engine::AwardAsh(int amount) {
 
 void Engine::RenderShrineMenu() {
     if (!shrineState.menuOpen) return;
+    if (shrineState.controlsOpen) { RenderShrineControls(); return; }
     SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
     SDL_Rect screen = {0, 0, 1280, 720};
     SDL_SetRenderDrawColor(renderer, 8, 6, 15, 175);
@@ -31,14 +32,14 @@ void Engine::RenderShrineMenu() {
     auto label = [&](const std::string& text, int x, int y, int size = 12) {
         DrawPixelString(renderer, text.c_str(), x, y, size);
     };
-    label("EMBER SHRINE", 305, 140, 18);
+    label(currentRoom == 5 ? "GRAVEYARD SHRINE" : "EMBER SHRINE", 305, 140, 18);
     label("ASH " + std::to_string(progression.ash), 305, 190);
     label("HEALTH " + std::to_string(player.health) + " / " +
           std::to_string(player.maxHealth), 625, 190);
 
-    const char* options[] = {"REST", "INCREASE MAX HEALTH", "LEAVE"};
-    for (int i = 0; i < 3; ++i) {
-        const int y = 253 + i * 65;
+    const char* options[] = {"REST", "INCREASE MAX HEALTH", "SAVE PROGRESS", "CONTROLS", "LEAVE"};
+    for (int i = 0; i < 5; ++i) {
+        const int y = 235 + i * 48;
         if (i == shrineState.selection) {
             SDL_Rect selected = {285, y - 12, 710, 48};
             SDL_SetRenderDrawColor(renderer, 62, 48, 73, 255);

@@ -24,7 +24,9 @@ void Engine::Render() {
     SDL_RenderClear(renderer);
 
     // OUTDOOR_SCENERY_V1
-    if (currentRoom == 5) {
+    if (currentRoom == 7) {
+        RenderTownInteriorSky();
+    } else if (currentRoom == 5) {
         RenderGraveyardBackdrop();
     } else if (room.outdoors) {
         // Muted daylight sky. Leave foreground platforms to their normal pass.
@@ -132,11 +134,15 @@ void Engine::Render() {
         DrawPixelString(renderer, "W JUMP", bX + 30, 245, 12);
         DrawPixelString(renderer, "E ATTACK", bX + 30, 285, 12);
         DrawPixelString(renderer, "SHIFT DASH", bX + 30, 325, 12);
-        DrawPixelString(renderer, "H HEAL", bX + 30, 365, 12);
+        DrawPixelString(renderer, "Q HEAL", bX + 30, 365, 12);
     }
 
+    RenderHouseBackdrop();
+    RenderTownEntranceBackdrop();
+    RenderCathedralApproachBackdrop();
     RenderRoomDecor();
 
+    if (!room.naturalTerrain) {
     // Platforms
     // Visual textures only: room.platforms remains unchanged.
     for (const SDL_Rect& platform : room.platforms) {
@@ -209,7 +215,7 @@ void Engine::Render() {
     }
 
     // Decorative ledge layer. Collision geometry stays unchanged.
-    if (platformPiecesTexture.IsLoaded() &&
+    if ((!room.outdoors || currentRoom == 5) && platformPiecesTexture.IsLoaded() &&
         platformPiecesTexture.GetWidth() == 800 &&
         platformPiecesTexture.GetHeight() == 400) {
         // First long ledge: stone cap plus hanging rubble.
@@ -248,6 +254,10 @@ void Engine::Render() {
                 );
             }
         }
+    }
+
+    } else {
+        RenderNaturalTerrain();
     }
 
     // Separate jail architecture from collision debug geometry.
@@ -297,23 +307,8 @@ void Engine::Render() {
         SDL_RenderFillRect(renderer, &capitalEdge);
     }
 
-    // A little moss on outdoor ruins; purely visual.
-    if (room.outdoors && currentRoom != 5) {
-        for (const SDL_Rect& platform : room.platforms) {
-            if (platform.w <= platform.h) continue;
-            const int x = static_cast<int>(platform.x - camera.GetX());
-            SDL_Rect moss = {x, platform.y, platform.w, 3};
-            SDL_SetRenderDrawColor(renderer, 104, 124, 83, 255);
-            SDL_RenderFillRect(renderer, &moss);
-            SDL_SetRenderDrawColor(renderer, 76, 98, 65, 255);
-            for (int offset = 16; offset < platform.w; offset += 43) {
-                const int screenX = x + offset;
-                if (screenX < -10 || screenX > 1290) continue;
-                SDL_Rect tuft = {screenX, platform.y - 4, 3, 6};
-                SDL_RenderFillRect(renderer, &tuft);
-            }
-        }
-    }
+    // GRASS_TERRAIN_V1
+    RenderGrassTerrainEdges();
 
     // Jail Bars
     if (!isPrisonDoorBroken && currentRoom == 0) {
@@ -334,6 +329,7 @@ void Engine::Render() {
     // Gateways
     for (size_t dIndex = 0; dIndex < doors.size(); dIndex++) {
         Door door = doors[dIndex];
+        if (!door.drawMarker) continue;
         int dX = (int)(door.hitbox.x - camera.GetX()), dY = door.hitbox.y;
         SDL_Rect doorRect = { dX, dY, door.hitbox.w, door.hitbox.h }, lintel = { dX - 4, dY - 8, door.hitbox.w + 8, 8 };
         SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255); SDL_RenderFillRect(renderer, &doorRect);
@@ -342,11 +338,19 @@ void Engine::Render() {
 
     RenderGraveyardGround();
     RenderGraveyardArenaMarker();
+    RenderCausewayWaterBack();
+    RenderTownEntranceRoad();
+    RenderHouseFloor();
+    RenderCathedralApproachTrail();
     RenderWorldContactShadows();
     RenderShrineWorld();
     RenderGraveyardSignWorld();
     RenderGraveboundIntroWorld();
     RenderGraveboundCombatFX();
+    RenderGravekeeperWorld();
+    RenderTownResidentsWorld();
+    RenderCathedralKnightWorld();
+    RenderHouseWorld();
 
     // CRAWLER_ANIMATION_V2: attack poses, no visible hitbox overlay.
     for (const auto& enemyPtr : enemyManager.GetEnemies()) {
@@ -599,34 +603,27 @@ void Engine::Render() {
             }
         }
     }
-// Sweeping Weapon Crescent
-if (player.isAttackActive) {
-int aX = (int)((float)player.attackHitbox.x - camera.GetX());
-int aY = player.attackHitbox.y;
-int aW = player.attackHitbox.w;
-int aH = player.attackHitbox.h;
-SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
-for (int slice = 0; slice < aH; slice += 4) {
-float percentage = (float)slice / (float)aH;
-float curveFactor = sin(percentage * 3.14159f);
-int sliceW = (int)(aW * curveFactor);
-int sliceX = (player.facingDirection == 1) ? aX + (int)(slice * 0.4f) : (aX + aW - sliceW) - (int)(slice * 0.4f);
-SDL_Rect bladeSlice = { sliceX, aY + slice, sliceW, 4 };
-Uint8 slashAlpha = (Uint8)(160 + (curveFactor * 95));
-SDL_SetRenderDrawColor(renderer, 245, 246, 250, slashAlpha); SDL_RenderFillRect(renderer, &bladeSlice);
-}
-SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_NONE);
-}
+// HAND_ATTACHED_SWORD_V1: uses the same corrected sprite rectangle and walk frame.
+if (playerVisible) RenderPlayerWeapon(playerSprite,frame,isMoving);
 if (!isPrisonDoorBroken && currentRoom == 0 && (player.x + Player::SIZE >= prisonDoorRect.x - 20)) {
 SDL_Rect b = { (int)plX + 14, (int)plY - 42, 36, 26 }, t1 = { (int)plX + 22, (int)plY - 36, 18, 4 }, t2 = { (int)plX + 22, (int)plY - 31, 14, 4 }, t3 = { (int)plX + 22, (int)plY - 26, 18, 4 }, t4 = { (int)plX + 22, (int)plY - 36, 4, 14 };
 SDL_SetRenderDrawColor(renderer, 236, 240, 241, 255); SDL_RenderFillRect(renderer, &b);
 SDL_SetRenderDrawColor(renderer, 14, 15, 22, 255); SDL_RenderFillRect(renderer, &t1); SDL_RenderFillRect(renderer, &t2); SDL_RenderFillRect(renderer, &t3); SDL_RenderFillRect(renderer, &t4);
 }
 
+    RenderCausewayWaterFront();
+    RenderTownEntranceForeground();
+    RenderWorldSkeletonMarkers();
     RenderWorldLighting();
+    RenderTownGateTransitionOverlay();
 
 this->RenderHUD();
 }
+
+
+
+
+
 
 
 

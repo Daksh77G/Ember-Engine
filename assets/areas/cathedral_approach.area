@@ -1,0 +1,20 @@
+# CATHEDRAL_APPROACH_EXTERIOR_V1
+name THE PILGRIMS ASCENT
+width 3600
+outdoors 1
+terrain_style natural
+background 57 67 76
+# Smooth, connected ground: flat arrival -> lower climb -> rest terrace -> summit.
+terrain 0 620 360 620 760
+terrain 360 620 1020 560 760
+terrain 1020 560 1280 560 760
+terrain 1280 560 2040 480 760
+terrain 2040 480 2320 480 760
+terrain 2320 480 2800 400 760
+terrain 2800 400 3600 400 760
+# Old pilgrim rest point, wholly on the broad flat terrace.
+shrine 2160 380 40 100
+prop rubble 145 522 140 98
+prop pillar 2500 260 28 186
+# Cathedral art is rendered over the same forecourt height used by collision.
+# Both live routes and their elevated return spawn are in connections.txt.

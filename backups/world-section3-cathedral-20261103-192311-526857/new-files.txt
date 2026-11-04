@@ -1,0 +1,5 @@
+src/EngineWorldSkeleton.cpp
+assets/areas/cathedral_approach.area
+assets/areas/cathedral_nave.area
+assets/areas/cathedral_transept.area
+assets/areas/cathedral_region.json

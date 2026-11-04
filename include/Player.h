@@ -2,6 +2,7 @@
 #define PLAYER_H
 
 #include <SDL2/SDL.h>
+#include "Weapon.h"
 
 enum class PlayerState {
     IDLE,
@@ -25,6 +26,11 @@ public:
     float coyoteTimer = 0.0f;
     float jumpBufferTimer = 0.0f;
 
+    WeaponId equippedWeapon = WeaponId::WORN_IRON_SWORD;
+    WeaponId attackWeapon = WeaponId::WORN_IRON_SWORD;
+    float attackCooldownRemaining = 0.0f;
+    float attackCooldownDuration = 0.0f;
+    int GetAttackDamage() const { return GetWeaponCombatStats(attackWeapon).damage; }
     float x;
     float y;
     float velocityY;
@@ -76,6 +82,8 @@ public:
 };
 
 #endif
+
+
 
 
 

@@ -3,6 +3,8 @@
 #include <sstream>
 #include <iostream>
 #include <utility>
+#include <algorithm>
+#include <cmath>
 
 Room::Room() = default;
 
@@ -46,6 +48,17 @@ bool Room::Load(int roomID, bool prisonDoorBroken) {
         if (key == "name") {
             std::getline(row >> std::ws, next.name);
             if (next.name.empty()) return fail();
+        } else if (key == "terrain_style") {
+            std::string style;
+            if (!(row >> style) || style != "natural") return fail();
+            next.naturalTerrain = true;
+        } else if (key == "terrain") {
+            TerrainSegment s;
+            if (!(row >> s.x0 >> s.y0 >> s.x1 >> s.y1 >> s.bottom) ||
+                s.x1 <= s.x0 || s.x0 < 0 || s.y0 < 100 || s.y1 < 100 ||
+                s.y0 > 700 || s.y1 > 700 || s.bottom <= std::max(s.y0,s.y1) ||
+                std::abs(s.y1-s.y0) > (s.x1-s.x0)*0.65f) return fail();
+            next.terrain.push_back(s);
         } else if (key == "width") {
             if (!(row >> next.width) || next.width < 1280) return fail();
         } else if (key == "outdoors") {
@@ -70,12 +83,8 @@ bool Room::Load(int roomID, bool prisonDoorBroken) {
                 if (key == "solid" || rect.h >= 80) next.solids.push_back(rect);
             }
         } else if (key == "exit" || key == "exit_open") {
-            AreaExit exit;
-            if (!(row >> exit.hitbox.x >> exit.hitbox.y >> exit.hitbox.w
-                      >> exit.hitbox.h >> exit.targetRoom
-                      >> exit.spawnX >> exit.spawnY) ||
-                exit.hitbox.w <= 0 || exit.hitbox.h <= 0) return fail();
-            if (key == "exit" || prisonDoorBroken) next.exits.push_back(exit);
+            std::cerr << "Move exit definitions to assets/areas/connections.txt\n";
+            return fail();
         } else if (key == "enemy") {
             AreaEnemy enemy;
             int r, g, b;
@@ -106,10 +115,27 @@ bool Room::Load(int roomID, bool prisonDoorBroken) {
             return fail();
         }
     }
-    if (next.name.empty() || next.platforms.empty()) return fail();
+    if (next.name.empty() || (next.platforms.empty() && next.terrain.empty())) return fail();
+    std::sort(next.terrain.begin(),next.terrain.end(),[](const TerrainSegment& a,const TerrainSegment& b){return a.x0<b.x0;});
+    for (size_t i=0;i<next.terrain.size();++i) {
+        const auto& s=next.terrain[i];
+        if (s.x1>next.width || (i>0 && next.terrain[i-1].x1>s.x0)) return fail();
+        for (int x=s.x0;x<s.x1;x+=32) {
+            const int w=std::min(32,s.x1-x);
+            const int y=static_cast<int>(std::floor(std::min(s.HeightAt(static_cast<float>(x)),s.HeightAt(static_cast<float>(x+w)))));
+            next.terrainOccluders.push_back({x,y,w,s.bottom-y});
+        }
+    }
+    if (!next.terrain.empty() && !next.naturalTerrain) return fail();
+    if (!LoadWorldConnections(roomID,next.width,next.exits)) return fail();
     *this = std::move(next);
     return true;
 }
+
+
+
+
+
 
 
 

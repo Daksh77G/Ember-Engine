@@ -1,0 +1,1 @@
+assets/areas/mourning_wilds_causeway.area

@@ -5,6 +5,7 @@
 
 // LEVEL_DESIGN_V1: solids have side/ceiling collision; ledges remain one-way.
 bool Engine::ResolvePlayerPlatforms(float previousX, float previousY) {
+    const bool wasGrounded = player.isGrounded;
     const float epsilon = 0.5f;
     const float dx = player.x - previousX;
     player.x = std::clamp(player.x, 0.0f,
@@ -78,6 +79,9 @@ bool Engine::ResolvePlayerPlatforms(float previousX, float previousY) {
         else player.x = static_cast<float>(solid.x + solid.w);
     }
 
+    ResolveTerrainFeet(room.terrain,player.x,player.y,player.velocityY,player.isGrounded,
+        Player::SIZE,Player::SIZE,previousX,previousY,wasGrounded);
+
     if (player.y <= 900.0f) return false;
     --player.health;
     NotifyPlayerHit();
@@ -104,6 +108,15 @@ bool Engine::ResolvePlayerPlatforms(float previousX, float previousY) {
             safeY = static_cast<float>(solid.y - Player::SIZE);
             found = true;
         }
+    }
+    for (const TerrainSegment& segment : room.terrain) {
+        if (segment.x1-segment.x0 < 128) continue;
+        const float candidateX=std::clamp(player.x,
+            static_cast<float>(segment.x0+16),static_cast<float>(segment.x1-Player::SIZE-16));
+        float top=0;
+        if (!TerrainSurfaceAt(room.terrain,candidateX+Player::SIZE/2.0f,top)) continue;
+        const float score=std::abs(candidateX-player.x);
+        if (score<bestScore) {bestScore=score;safeX=candidateX;safeY=top-Player::SIZE;found=true;}
     }
     if (!found) {
         RespawnAtCheckpoint();
@@ -150,6 +163,12 @@ SDL_Rect Engine::GetGroundedPropBounds(const AreaProp& prop) const {
         const float distance = std::abs(solid.y - authoredBottom);
         if (distance < best) { best = distance; ground = solid.y; found = true; }
     }
+    if (room.naturalTerrain) {
+        float top=0;
+        if (TerrainSurfaceAt(room.terrain,center,top) && std::abs(top-authoredBottom)<180.0f) {
+            ground=static_cast<int>(std::round(top));found=true;
+        }
+    }
     if (!found) return result;
     auto cached = propVisibleCache.find(prop.kind);
     if (cached == propVisibleCache.end()) {
@@ -174,6 +193,9 @@ void Engine::RenderRoomDecor() {
         }
     }
 }
+
+
+
 
 
 
